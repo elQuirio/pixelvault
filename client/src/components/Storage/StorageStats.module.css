@@ -28,21 +28,23 @@
 
 
 .section {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 12px;
   margin-bottom: 32px;
 }
 
 .sectionTitle {
+  grid-column: 1 / -1;
   font-size: 15px;
   font-weight: 600;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 120px 1fr 80px;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 0;
+  display: contents;
 }
 
 .rowLabel {
@@ -65,7 +67,12 @@
 }
 
 .rowValue {
-  text-align: right;
+  display: inline-flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
   color: var(--muted);
   font-size: 13px;
+  gap: 2px;
+  white-space: nowrap;
 }

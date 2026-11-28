@@ -17,6 +17,13 @@ export function useSearch(items: Item[]) {
     const baseItems = tags.length > 0 ? taggedItems.map((ti) => itemMap.get(ti.id)).filter((i) => i !== undefined) : items;
     const clientFiltered = baseItems.filter((f) => f.visibleName.toLowerCase().includes(query.toLowerCase()));
     const tagList = tags.map((t) => t.tagId);
+    const tagMap = new Map<string, number>();
+    for (const i of taggedItems) {
+        if (!itemMap.has(i.id)) continue;
+        for (const tag of i.itemTagIds ?? []) {
+            if (!tagList.includes(tag)) tagMap.set(tag, (tagMap.get(tag) ?? 0)+1);
+        }
+    }
 
     async function loadTaggedItems({tags} : {tags: Tag[]}) {
         if (tags.length === 0) {
@@ -86,5 +93,5 @@ export function useSearch(items: Item[]) {
     const isSemantic = query === searchedQuery && tags === searchedTags && semanticResults !== null;
     const filtered = isSemantic ? semanticResults.map((s) => itemMap.get(s.id)).filter((i) => i !== undefined) : clientFiltered;
 
-    return {query, setQuery: updateQuery, filtered, runSemanticSearch, isSemantic, isSemanticLoading, tags, addSearchTag, removeSearchTag, clearSearch};
+    return {query, setQuery: updateQuery, filtered, runSemanticSearch, isSemantic, isSemanticLoading, tags, addSearchTag, removeSearchTag, clearSearch, tagCounts: tags.length > 0 ? tagMap : null};
 }

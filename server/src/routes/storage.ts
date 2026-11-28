@@ -1,6 +1,6 @@
 import type { FastifyPluginCallback } from 'fastify';
 import { db } from "../db.js";
-import { eq, sum, and, inArray, not, isNull, desc, isNotNull, sql, avg } from "drizzle-orm";
+import { eq, sum, and, inArray, not, isNull, desc, isNotNull, sql, avg, count } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { items } from "../schema.js";
 import { getFolderSizes, toItemDto, itemColumns } from '../utility.js';
@@ -26,7 +26,7 @@ export const storageRoutes: FastifyPluginCallback = (app, _opts, done) => {
     const parent = alias(items, 'parent');
     const topTenItems = await db.select({...itemColumns, parentName: parent.visibleName}).from(items).leftJoin(parent, eq(parent.id, items.parentId)).where(and(not(inArray(items.itemType,['folder'])), eq(items.userId, userId), isNull(items.deletedAt))).orderBy(desc(items.size)).limit(10);
 
-    const itemTypeSize = await db.select({itemType: items.itemType, itemTypeSize: sum(items.size)}).from(items).where(and(eq(items.userId, userId), not(inArray(items.itemType, ['folder'])), isNull(items.deletedAt))).groupBy(items.itemType);
+    const itemTypeSize = await db.select({itemType: items.itemType, itemTypeSize: sum(items.size), itemTypeCount: count(items.id)}).from(items).where(and(eq(items.userId, userId), not(inArray(items.itemType, ['folder'])), isNull(items.deletedAt))).groupBy(items.itemType);
 
     const folderSizes = await getFolderSizes({userId});
     const foldersData = await db.select({id: items.id, fileUuid: items.fileUuid, name: items.visibleName}).from(items).where(and(eq(items.userId, userId), eq(items.itemType, 'folder'), isNull(items.parentId), isNull(items.deletedAt)));
@@ -38,7 +38,7 @@ export const storageRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     return reply.code(200).send({data: {totalSize: Number(totalSize.totalSize ?? 0),
                                         binSize: Number(binSize.binSize ?? 0),
-                                        itemTypeSize: itemTypeSize.map((i) => {return {itemType: i.itemType, itemTypeSize: Number(i.itemTypeSize)}}),
+                                        itemTypeSize: itemTypeSize.map((i) => {return {itemType: i.itemType, itemTypeSize: Number(i.itemTypeSize), itemTypeCount: i.itemTypeCount}}),
                                         topTenItems: topTenItems.map(toItemDto),
                                         topFiveFolders, 
                                         duplicateSize}});

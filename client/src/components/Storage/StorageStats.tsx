@@ -1,6 +1,7 @@
 import styles from './StorageStats.module.css';
 import { formatSize } from "../../helpers/helpers";
 import type { StorageDetails } from '../../types/types';
+import { File, Dot } from 'lucide-react';
 
 
 export function StorageStats({stats}: {stats: StorageDetails | null}) {
@@ -31,7 +32,7 @@ export function StorageStats({stats}: {stats: StorageDetails | null}) {
                         <div className={styles.bar}>
                             <div className={styles.barFill} style={{ width: `${(t.itemTypeSize / stats.totalSize) * 100}%` }} />
                         </div>
-                        <span className={styles.rowValue}>{formatSize(t.itemTypeSize)}</span>
+                        <span className={styles.rowValue}>{formatSize(t.itemTypeSize)} <Dot size={20}/><File size={13}/>{t.itemTypeCount}</span>
                     </div>
                 ))}
                 </section>

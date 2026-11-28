@@ -33,6 +33,7 @@ export type Item = {
   parentName?: string | null;
   lastViewedAt: string | null;
   viewCount: number;
+  itemTagIds?: string[];
 };
 
 export type ItemsResponse = {
@@ -81,7 +82,7 @@ export type Result<T, E> = | { ok: true, data: T } | { ok: false, error: E };
 export type StorageDetails = {
   totalSize: number;
   binSize: number;
-  itemTypeSize: { itemType: ItemType; itemTypeSize: number }[];
+  itemTypeSize: { itemType: ItemType; itemTypeSize: number, itemTypeCount: number }[];
   topTenItems: Item[];
   topFiveFolders: { id: string; name: string; size: number }[];
   duplicateSize: number;
@@ -90,4 +91,5 @@ export type StorageDetails = {
 export type Tag = {
   tagId: string,
   tagName: string,
+  itemCount?: number,
 }
