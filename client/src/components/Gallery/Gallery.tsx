@@ -19,7 +19,7 @@ type GalleryProps = {
 export function Gallery({getSpaceUsed}: GalleryProps) {
   const [itemType, setItemType] = useState<ItemType | 'all'>('all');
   const {items, removeItems, sortBy, setSortBy, reload, patchItem, loading } = useItems({type: itemType === 'all' ? ['image', 'video'] : [itemType]});
-  const {query, setQuery, filtered, runSemanticSearch, isSemantic, isSemanticLoading, tags, addSearchTag, removeSearchTag, clearSearch} = useSearch(items);
+  const {query, setQuery, filtered, runSemanticSearch, isSemantic, isSemanticLoading, tags, addSearchTag, removeSearchTag, clearSearch, tagCounts} = useSearch(items);
   const { userTags, reloadUserTags } = useUserTags();
   const [modal, setModal] = useState< {mode:'rename', item:{id: string, name: string}, } | {mode:'confirm', action:'soft', count: number, ids: string[]} | null > (null);
 
@@ -61,7 +61,7 @@ export function Gallery({getSpaceUsed}: GalleryProps) {
   return (
     <>
       <UploadArea parentId={null} onComplete={() => { reload(); getSpaceUsed(); }}/>
-      <SearchBar  value={query} 
+      <SearchBar  value={query}
                   setValue={setQuery} 
                   runSemanticSearch={runSemanticSearch} 
                   isSemantic={isSemantic} 
@@ -70,6 +70,7 @@ export function Gallery({getSpaceUsed}: GalleryProps) {
                   userTags={userTags}
                   addSearchTag={addSearchTag}
                   removeSearchTag={removeSearchTag}
+                  tagCounts={tagCounts}
                   clearSearch={clearSearch}
                   onFocus={reloadUserTags}
                   />

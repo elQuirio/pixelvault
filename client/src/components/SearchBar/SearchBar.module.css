@@ -52,6 +52,9 @@
 }
 
 .suggestion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 24px;
   padding: 0 10px;
   font-size: 13px;
@@ -64,6 +67,11 @@
 .suggestion:hover {
   color: var(--text);
   border-style: solid;
+}
+
+.suggestionCount {
+  font-size: 11px;
+  opacity: 0.6;
 }
 
 .removeButton:hover {

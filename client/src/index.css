@@ -41,12 +41,14 @@ h1 {
   font-size: 2.5rem;
   font-weight: 700;
   letter-spacing: 0.05em;
+  z-index: 10;
 }
 
 .main-container {
   max-width: 1200px;
   margin: 0 auto;
   padding: 2rem;
+  padding-top: calc(2rem + env(safe-area-inset-top));
   display: flex;
   flex-direction: column;
   gap: 2rem;
@@ -136,4 +138,15 @@ input[type="checkbox"]:indeterminate::after {
 input[type="checkbox"]:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top);
+  background: var(--bg);
+  z-index: 50;
 }

@@ -1,7 +1,7 @@
 import type { FastifyPluginCallback } from 'fastify';
 import { db } from "../db.js";
 import { items, itemTags, tags } from "../schema.js";
-import { eq, asc, desc, and, isNull, isNotNull, cosineDistance, exists } from "drizzle-orm";
+import { eq, asc, desc, and, isNull, isNotNull, cosineDistance, exists, inArray } from "drizzle-orm";
 import { getEmbedding, toItemDto, isUuid } from "../utility.js";
 
 
@@ -53,7 +53,15 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     const rows = text ? await query.limit(100) : await query;
 
-    return {data: { items: rows.map((r) => ({...toItemDto(r) })) }};
+    const tgs = await db.select({itemId: itemTags.itemId, tagId: tags.tagUuid}).from(itemTags).innerJoin(tags, eq(tags.id, itemTags.tagId)).where(inArray(itemTags.itemId,rows.map((r) => r.id)));
+
+    const tgsMap = new Map<number, string[]>();
+    for (const row of tgs) {
+      const value  = tgsMap.get(row.itemId);
+      tgsMap.set(row.itemId, value ? [...value, row.tagId] : [row.tagId])
+    }
+
+    return {data: { items: rows.map((r) => ({...toItemDto(r), itemTagIds:  tgsMap.get(r.id) ?? [] })) }};
   })
 
   done();
