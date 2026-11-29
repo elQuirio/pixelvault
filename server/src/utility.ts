@@ -1,4 +1,4 @@
-import { unlink } from "node:fs/promises";
+import { unlink, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import ffmpeg from "fluent-ffmpeg";
 import ffprobeStatic from 'ffprobe-static';
@@ -61,6 +61,32 @@ export async function generateVideoThumbnail(filepath: string, fileUuid: string,
     .toFile(join(thumbnailDir, `${fileUuid}.webp`));
 
   await safeUnlink(tempFrame);
+}
+
+export async function extractFrames({videoPath, outDir}: {videoPath: string, outDir: string}): Promise<{ path: string, time: number }[]> {
+
+  const times: number[] = [];
+  await new Promise<void>((resolve, reject) => {
+    ffmpeg(videoPath)
+    .on('end', () => resolve())
+    .on('error', (err) => reject(err))
+    .on('stderr', (line) => {
+      const match = line.match(/pts_time:([\d.]+)/);
+      if (match) times.push(Number(match[1]));
+    })
+    .videoFilters("select='isnan(prev_selected_t)+gt(scene,0.3)+gte(t-prev_selected_t,10)',showinfo,scale=384:-2")
+    .outputOptions(['-fps_mode vfr', '-q:v 3'])
+    .output(join(outDir, 'f_%05d.jpg'))
+    .run();
+  });
+  
+  const fileValues = await readdir(outDir);
+  const files = fileValues.filter((f) => f.startsWith('f_')).sort();
+  if (files.length !== times.length) throw new Error('Error processing frames.');
+
+  const output = files.map((f, i) => ({path: join(outDir, f), time: times[i]}));
+  
+  return output;
 }
 
 
@@ -176,5 +202,26 @@ export async function getEmbedding({type, value} : { type: 'image' | 'text', val
   }
 }
 
+
+
+export async function getBatchEmbedding({paths} : {paths: string[]}): Promise<number[][] | null> {
+  try {
+      const resp = await fetch(`${process.env.ML_URL}/embed/images`, {
+        method: 'POST',
+        headers: {"Content-Type": 'application/json'},
+        body: JSON.stringify({paths}),
+        signal: AbortSignal.timeout(120000),
+      });
+    
+    if (!resp.ok) throw new Error(`ML service responded ${resp.status}`);
+
+    const respJson = await resp.json() as { "embeddings": number[][] };
+    return respJson.embeddings;
+
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
 
 export const { itemVector: _ , ...itemColumns} = getTableColumns(items);

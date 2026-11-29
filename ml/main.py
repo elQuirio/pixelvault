@@ -17,6 +17,9 @@ class TextRequest(BaseModel):
 class ImageRequest(BaseModel):
     path: str
 
+class BatchImageRequest(BaseModel):
+    paths: list[str]
+
 @app.post("/embed/text")
 def embed_text(req: TextRequest):
     inputs = processor(text=[req.text.strip().lower()], padding="max_length", max_length=64, return_tensors="pt")
@@ -37,3 +40,18 @@ def embed_images(req: ImageRequest):
         vectors = model.get_image_features(**inputs)
     vectors = vectors / vectors.norm(dim=-1, keepdim=True)
     return {"embeddings": vectors[0].tolist()}
+
+
+@app.post("/embed/images")
+def embed_images_batch(req: BatchImageRequest):
+    if not req.paths:
+        return {"embeddings": []}
+    for path in req.paths:
+        if not os.path.exists(path):
+            raise HTTPException(status_code=404, detail=f'Frame not found: {path}')
+    images = [Image.open(path).convert("RGB") for path in req.paths]
+    inputs = processor(images=images, return_tensors="pt")
+    with torch.no_grad():
+        vectors = model.get_image_features(**inputs)
+    vectors = vectors / vectors.norm(dim=-1, keepdim=True)
+    return {"embeddings": vectors.tolist()}

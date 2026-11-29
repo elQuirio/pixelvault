@@ -10,10 +10,11 @@ import {
   AnyPgColumn,
   index,
   uniqueIndex,
-  vector
+  vector,
+  real
 } from "drizzle-orm/pg-core";
 
-import { ITEM_TYPES } from './types/types.js';
+import { ITEM_TYPES, EMBEDDING_STATUS } from './types/types.js';
 
 
 export const items = pgTable("items", {
@@ -31,6 +32,7 @@ export const items = pgTable("items", {
   lastViewedAt: timestamp('last_viewed_at'),
   itemHash: text("item_hash"),
   itemVector: vector("item_vector", { dimensions: 768 }),
+  embeddingStatus: text('embedding_status', { enum: EMBEDDING_STATUS}),
   createdAt: timestamp("created_at").defaultNow(),
   deletedAt: timestamp('deleted_at'),
   updatedAt: timestamp("updated_at")
@@ -76,3 +78,11 @@ export const itemTags = pgTable('item_tags', {
 ])
 
 
+export const videoFrames = pgTable('video_frames', {
+  id: serial('id').primaryKey(),
+  itemId: integer('item_id').notNull().references((): AnyPgColumn => items.id, {onDelete: 'cascade'}),
+  frameTime: real('frame_time').notNull(),
+  frameVector: vector('frame_vector', { dimensions: 768 }).notNull(),
+}, (table) => [
+  index('video_frames_item_id').on(table.itemId),
+])

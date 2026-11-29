@@ -17,3 +17,6 @@ export type DuplicateItem = {
     folderCount: number;
     parentName: string | null;
 }
+
+
+export const EMBEDDING_STATUS = ['pending', 'done', 'failed'] as const;
