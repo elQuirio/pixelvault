@@ -1,3 +1,4 @@
+import "../config.js";
 import { db } from "../db.js";
 import { eq, asc, and, isNull } from "drizzle-orm";
 import { items } from "../schema.js";
