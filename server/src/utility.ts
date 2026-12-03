@@ -155,7 +155,7 @@ export async function getFolderSizes({userId}: {userId: number}) {
   return folderSize;
 }
 
-type ToItemDtoParam = Pick<typeof items.$inferSelect, 'fileUuid' | 'originalName' | 'visibleName' | 'size' | 'itemType' | 'createdAt' | 'metadata' | 'viewCount' | 'lastViewedAt'> 
+type ToItemDtoParam = Pick<typeof items.$inferSelect, 'fileUuid' | 'originalName' | 'visibleName' | 'size' | 'itemType' | 'createdAt' | 'metadata' | 'viewCount' | 'lastViewedAt' | 'embeddingStatus'> 
       & { childCount?: number; folderCount?: number; parentName?: string | null };
 
 export function toItemDto(row: ToItemDtoParam) {
@@ -174,6 +174,7 @@ export function toItemDto(row: ToItemDtoParam) {
           parentName: row.parentName ?? null,
           lastViewedAt: row.lastViewedAt ?? null,
           viewCount: row.viewCount,
+          embeddingStatus: row.embeddingStatus ?? null,
         }
 }
 

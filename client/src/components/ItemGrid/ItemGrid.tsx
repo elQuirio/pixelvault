@@ -9,7 +9,7 @@ import { useSelection } from "../../hooks/useSelection";
 import { ItemActions } from "../ItemActions/ItemActions";
 import { registerView } from "../../api/items.ts";
 import { getVideoDuration, formatDuration, formatSize } from "../../helpers/helpers.ts";
-import { HardDrive } from 'lucide-react';
+import { HardDrive, LoaderCircle, TriangleAlert } from 'lucide-react';
 
 
 type ItemGridProps = {
@@ -87,7 +87,13 @@ export function ItemGrid({ items, isLoading, onDelete, onDeleteBulk, sortBy, set
               {u.thumbnail ? (
                 (<>
                   <img className={styles.thumbnail} src={`${API_BASE}${u.thumbnail}`} alt={u.id} onClick={() => handleClick(u)}/>
-                  {getVideoDuration(u) !== null && (<span className={styles.durationBadge}>{formatDuration(getVideoDuration(u)!)}</span>)}
+                  {getVideoDuration(u) !== null && (<span className={styles.durationBadge}>{u.matchTime != null ? `${formatDuration(u.matchTime!)}/${formatDuration(getVideoDuration(u)!)}` : formatDuration(getVideoDuration(u)!)}</span>)}
+                  {u.embeddingStatus === 'pending' && (<span className={styles.embeddingStatusBadge} title="Waiting to be indexed for search">
+                                                          <LoaderCircle className={styles.embeddingStatusSpinner} size={16} />
+                                                      </span>)}
+                  {u.embeddingStatus === 'failed' && (<span className={`${styles.embeddingStatusBadge} ${styles.embeddingStatusFailed}`} title="Search indexing failed">
+                                                          <TriangleAlert size={16} />
+                                                      </span>)}
                 </>)
               ) : (
                 <TypeIcon itemType={u.itemType} onClick={() => handleClick(u)} itemCount={u.childCount}/>

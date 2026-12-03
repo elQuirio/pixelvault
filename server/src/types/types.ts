@@ -16,6 +16,7 @@ export type DuplicateItem = {
     childCount: number;
     folderCount: number;
     parentName: string | null;
+    embeddingStatus: 'pending' | 'done' | 'failed' | null;
 }
 
 

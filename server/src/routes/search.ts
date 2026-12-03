@@ -47,6 +47,7 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
                                   size: items.size,
                                   createdAt: items.createdAt,
                                   metadata: items.metadata,
+                                  embeddingStatus: items.embeddingStatus,
                                   viewCount: items.viewCount,
                                   lastViewedAt: items.lastViewedAt,
                                   matchTime: sql<number | null>`null`,
@@ -65,6 +66,7 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
                                                                           size: items.size,
                                                                           createdAt: items.createdAt,
                                                                           metadata: items.metadata,
+                                                                          embeddingStatus: items.embeddingStatus,
                                                                           viewCount: items.viewCount,
                                                                           lastViewedAt: items.lastViewedAt,
                                                                           matchTime: videoFrames.frameTime,
@@ -86,6 +88,7 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
                                   size: items.size,
                                   createdAt: items.createdAt,
                                   metadata: items.metadata,
+                                  embeddingStatus: items.embeddingStatus,
                                   viewCount: items.viewCount,
                                   lastViewedAt: items.lastViewedAt,
                                   })
