@@ -91,7 +91,14 @@ export function useSearch(items: Item[]) {
     }
 
     const isSemantic = query === searchedQuery && tags === searchedTags && semanticResults !== null;
-    const filtered = isSemantic ? semanticResults.map((s) => itemMap.get(s.id)).filter((i) => i !== undefined) : clientFiltered;
+    const filtered = isSemantic ? semanticResults.map((s) => { 
+            const it = itemMap.get(s.id); 
+            if (it) {
+                return {...it, matchTime: s.matchTime};
+            } else {
+                return undefined;
+            }
+        }).filter((i) => i !== undefined) : clientFiltered;
 
     return {query, setQuery: updateQuery, filtered, runSemanticSearch, isSemantic, isSemanticLoading, tags, addSearchTag, removeSearchTag, clearSearch, tagCounts: tags.length > 0 ? tagMap : null};
 }
