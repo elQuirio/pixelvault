@@ -77,7 +77,7 @@ export function ItemGrid({ items, isLoading, onDelete, onDeleteBulk, sortBy, set
   return (
     <div>
       <Toolbar isSelectMode={isSelectMode} selectedCount={selectedIds.length} itemsCount={items.length} onToggleSelectMode={toggleSelectMode} onToggleSelectAll={handleToggleSelectAll} sortBy={sortBy} setSortBy={setSortBy} itemType={itemType} setItemType={setItemType} typeOptions={typeOptions} onDeleteBulk={() => handleDeleteBulk(selectedIds)} onRestoreBulk={onRestoreBulk && (() => handleRestoreBulk(selectedIds))} onMoveBulk={onMoveBulk && (() => handleMoveBulk(selectedIds))} onCreateFolder={onCreateFolder && (onCreateFolder)} />
-{isLoading ? (<div>Loading</div>) : items.length > 0 ? <div className={styles.gridContainer}>
+      {isLoading ? (<div>Loading</div>) : items.length > 0 ? <div className={styles.gridContainer}>
         {items.map((u) => (
             <div key={u.id} className={styles.thumbnailContainer}>
               {isSelectMode && (
@@ -87,7 +87,7 @@ export function ItemGrid({ items, isLoading, onDelete, onDeleteBulk, sortBy, set
               {u.thumbnail ? (
                 (<>
                   <img className={styles.thumbnail} src={`${API_BASE}${u.thumbnail}`} alt={u.id} onClick={() => handleClick(u)}/>
-                  {getVideoDuration(u) !== null && (<span className={styles.durationBadge}>{u.matchTime != null ? `${formatDuration(u.matchTime!)}/${formatDuration(getVideoDuration(u)!)}` : formatDuration(getVideoDuration(u)!)}</span>)}
+                  {getVideoDuration(u) !== null && (<span className={styles.durationBadge}>{u.matchTime != null ? `${formatDuration(u.matchTime)} / ${formatDuration(getVideoDuration(u)!)}` : formatDuration(getVideoDuration(u)!)}</span>)}
                   {u.embeddingStatus === 'pending' && (<span className={styles.embeddingStatusBadge} title="Waiting to be indexed for search">
                                                           <LoaderCircle className={styles.embeddingStatusSpinner} size={16} />
                                                       </span>)}

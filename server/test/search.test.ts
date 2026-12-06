@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { db } from "../src/db.js";
 import { sql, eq } from "drizzle-orm";
-import { seed, createUser, createItem, createTag, linkTag } from "./helpers.js";
+import { seed, createUser, createItem, createTag, linkTag, unitVector, createVideo } from "./helpers.js";
 import { buildApp } from '../src/index.js';
 import { items } from "../src/schema.js";
 import { getEmbedding } from "../src/utility.js";
+
 
 beforeEach(async () => {
   await db.execute(sql`truncate table items, users restart identity cascade`);
@@ -123,3 +124,78 @@ describe('GET /api/search', () => {
         expect(parsedResp.data.items[0].itemTagIds).toEqual([]);
     });
 })
+
+
+
+
+describe('GET /api/search with videos', () => {
+
+    it('returns a video once, with the time of its closest frame', async () => {
+        vi.mocked(getEmbedding).mockResolvedValue(unitVector(0));
+        const {userId} = await createUser({});
+        const {itemUuid} = await createVideo({userId, fileName: 'video', frames: [
+            {time: 3, vector: unitVector(1)},
+            {time: 12.5, vector: unitVector(0)},
+            {time: 20, vector: unitVector(2)},
+        ]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({ 
+            method: "GET",
+            url: `/api/search?q=searchedString`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        const parsedResp = resp.json();
+        expect(parsedResp.data.items).toHaveLength(1);
+        expect(parsedResp.data.items[0].id).toEqual(itemUuid);
+        expect(parsedResp.data.items[0].matchTime).toEqual(12.5);
+    });
+
+    it('ranks photos and videos together by distance', async () => {
+        vi.mocked(getEmbedding).mockResolvedValue(unitVector(0));
+        const {userId} = await createUser({});
+
+        const {itemId: photoId, itemUuid: photoUuid} = await createItem({userId, fileName: 'photo'});
+        const photoVector = unitVector(0);
+        photoVector[1] = 1; // photo halfway between the two videos
+        await db.update(items).set({itemVector: photoVector}).where(eq(items.id, photoId));
+
+        const {itemUuid: closeVideoUuid} = await createVideo({userId, fileName: 'closeVideo', frames: [{time: 5, vector: unitVector(0)}]});
+        const {itemUuid: farVideoUuid} = await createVideo({userId, fileName: 'farVideo', frames: [{time: 5, vector: unitVector(1)}]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: "GET",
+            url: `/api/search?q=searchedString`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        const parsedResp = resp.json();
+        expect(parsedResp.data.items.map((i: {id: string}) => i.id)).toEqual([closeVideoUuid, photoUuid, farVideoUuid]);
+        expect(parsedResp.data.items[1].matchTime).toBeNull();
+    });
+
+    it('returns only the videos of the current user', async () => {
+        vi.mocked(getEmbedding).mockResolvedValue(unitVector(0));
+        const {userId} = await createUser({});
+        const {userId: otherUserId} = await createUser({name: 'otherUser'});
+        const {itemUuid} = await createVideo({userId, fileName: 'userVideo', frames: [{time: 5, vector: unitVector(0)}]});
+        await createVideo({userId: otherUserId, fileName: 'otherUserVideo', frames: [{time: 5, vector: unitVector(0)}]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: "GET",
+            url: `/api/search?q=searchedString`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        expect(resp.json().data.items.map((i: {id: string}) => i.id)).toEqual([itemUuid]);
+    });
+});
