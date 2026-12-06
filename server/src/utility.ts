@@ -70,7 +70,7 @@ export async function extractFrames({videoPath, outDir}: {videoPath: string, out
     // frame selection:
     // -  always keep the first frame
     // -  keep a frame every 10s at most
-    // -  keep a scene change (scene > 0.3) onfly if 2 seconds have passed from the previous kept frame
+    // -  keep every scene change (scene > 0.3).
     ffmpeg(videoPath)
     .on('end', () => resolve())
     .on('error', (err) => reject(err))
@@ -78,7 +78,7 @@ export async function extractFrames({videoPath, outDir}: {videoPath: string, out
       const match = line.match(/pts_time:([\d.]+)/);
       if (match) times.push(Number(match[1]));
     })
-    .videoFilters("select='isnan(prev_selected_t) + gte(t-prev_selected_t,10) + gt(scene,0.3)*gte(t-prev_selected_t,2)',showinfo,scale=384:-2")
+    .videoFilters("select='isnan(prev_selected_t) + gte(t-prev_selected_t,10) + gt(scene,0.3)',showinfo,scale=384:-2")
     .outputOptions(['-fps_mode vfr', '-q:v 3'])
     .output(join(outDir, 'f_%05d.jpg'))
     .run();

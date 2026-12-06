@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { db } from "../db.js";
-import { items, itemTags, tags } from "../schema.js";
+import { items, itemTags, tags, videoFrames } from "../schema.js";
 import { eq, asc, desc, and, isNull, isNotNull, inArray, notExists, count, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import exifr from 'exifr';
@@ -108,15 +108,17 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     app.get('/items/:id/thumbnail', {preHandler: [app.authenticate]}, async (req, reply) => {
     const { id: itemId } = req.params as {id: string};
+    const { frameId } = req.query as {frameId?: string};
     const userId = req.user.id;
 
     if (!isUuid(itemId)) return reply.code(404).send({message: 'Resource not found'});
+    if (frameId && !isUuid(frameId)) return reply.code(404).send({message: 'Resource not found'});
 
     const [item] = await db.select({fileUuid: items.fileUuid, itemType: items.itemType}).from(items).where(and(eq(items.fileUuid, itemId), eq(items.userId, userId)));
 
     if (!item || (!['video','image'].includes(item.itemType))) return reply.code(404).send({message: 'Resource not found'});
 
-    return reply.sendFile(`thumbnails/${item.fileUuid}.webp`);
+    return reply.sendFile(`thumbnails/${item.fileUuid}${frameId ? '_'+frameId : ''}.webp`);
     });
 
 
@@ -336,10 +338,16 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         itemsToDelete.push(...childrenItem);
     }
 
-    const deletedItems = await db.delete(items).where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId))).returning({uuid: items.fileUuid, ext: items.ext, });
+    const deletedFrames = await db.select({frameUuid: videoFrames.frameUuid, itemUuid: items.fileUuid}).from(videoFrames).innerJoin(items, eq(items.id, videoFrames.itemId)).where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId)));
+
+    const deletedItems = await db.delete(items).where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId))).returning({uuid: items.fileUuid, ext: items.ext});
     for (const delItem of deletedItems) {
         await safeUnlink(join(ORIGINAL_DIR, `${delItem.uuid}.${delItem.ext}`));
         await safeUnlink(join(THUMBNAIL_DIR, `${delItem.uuid}.webp`));
+    }
+
+    for (const frame of deletedFrames) {
+        await safeUnlink(join(THUMBNAIL_DIR, `${frame.itemUuid}_${frame.frameUuid}.webp`));
     }
 
     await db.delete(tags).where(and(eq(tags.userId, userId), notExists(db.select().from(itemTags).where(and(eq(itemTags.tagId, tags.id))))));

@@ -51,6 +51,7 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
                                   viewCount: items.viewCount,
                                   lastViewedAt: items.lastViewedAt,
                                   matchTime: sql<number | null>`null`,
+                                  frameUuid: sql<string | null>`null`,
                                   distance: cosineDistance(items.itemVector, embedding).mapWith(Number),
                                   })
                           .from(items)
@@ -70,6 +71,7 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
                                                                           viewCount: items.viewCount,
                                                                           lastViewedAt: items.lastViewedAt,
                                                                           matchTime: videoFrames.frameTime,
+                                                                          frameUuid: videoFrames.frameUuid,
                                                                           distance: cosineDistance(videoFrames.frameVector, embedding).mapWith(Number),
                                                                   }).from(videoFrames)
                                                                     .innerJoin(items, eq(items.id, videoFrames.itemId))
@@ -107,7 +109,12 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
       tgsMap.set(row.itemId, value ? [...value, row.tagId] : [row.tagId])
     }
 
-    return {data: { items: rows.map((r) => ({...toItemDto(r), matchTime: 'matchTime' in r ? r.matchTime : null, itemTagIds:  tgsMap.get(r.id) ?? [] })) }};
+    return {data: { items: rows.map((r) => (
+      {...toItemDto(r), 
+        matchTime: 'matchTime' in r ? r.matchTime : null,
+        itemTagIds:  tgsMap.get(r.id) ?? [],
+        thumbnail: ('frameUuid' in r && r.frameUuid) ? `/items/${r.fileUuid}/thumbnail?frameId=${r.frameUuid}` : toItemDto(r).thumbnail,
+      }) )}};
   })
 
   done();

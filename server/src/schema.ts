@@ -80,6 +80,7 @@ export const itemTags = pgTable('item_tags', {
 
 export const videoFrames = pgTable('video_frames', {
   id: serial('id').primaryKey(),
+  frameUuid: uuid('frame_uuid').defaultRandom().notNull().unique(),
   itemId: integer('item_id').notNull().references((): AnyPgColumn => items.id, {onDelete: 'cascade'}),
   frameTime: real('frame_time').notNull(),
   frameVector: vector('frame_vector', { dimensions: 768 }).notNull(),

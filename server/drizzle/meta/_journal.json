@@ -141,6 +141,13 @@
       "when": 1795946022116,
       "tag": "0019_clear_iron_fist",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796550865484,
+      "tag": "0020_lowly_jubilee",
+      "breakpoints": true
     }
   ]
 }

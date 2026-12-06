@@ -1,0 +1,2 @@
+ALTER TABLE "video_frames" ADD COLUMN "frame_uuid" uuid DEFAULT gen_random_uuid() NOT NULL;--> statement-breakpoint
+ALTER TABLE "video_frames" ADD CONSTRAINT "video_frames_frame_uuid_unique" UNIQUE("frame_uuid");

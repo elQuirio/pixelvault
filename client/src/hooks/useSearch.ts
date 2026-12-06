@@ -91,10 +91,10 @@ export function useSearch(items: Item[]) {
     }
 
     const isSemantic = query === searchedQuery && tags === searchedTags && semanticResults !== null;
-    const filtered = isSemantic ? semanticResults.map((s) => { 
-            const it = itemMap.get(s.id); 
+    const filtered = isSemantic ? semanticResults.map((s) => {
+            const it = itemMap.get(s.id);
             if (it) {
-                return {...it, matchTime: s.matchTime};
+                return {...it, matchTime: s.matchTime, thumbnail: s.thumbnail };
             } else {
                 return undefined;
             }
