@@ -86,7 +86,7 @@ export function Trash({getSpaceUsed}: TrashProps) {
                                                     onClose={handleCancelClick}/>}
       <ItemGrid
         key={currentFolder ?? 'home'}
-        items={items}
+        items={items.map((i) => ({...i, embeddingStatus: null}))}
         isLoading={loading}
         onDeleteBulk={handlePermanentClick}
         onRestore={handleRestoreClick}

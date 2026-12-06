@@ -28,6 +28,8 @@ export type Item = {
   itemType: ItemType;
   createdAt: string;
   metadata: Record<string, unknown | null>;
+  embeddingStatus: 'pending' | 'done' | 'failed' | null;
+  matchTime?: number | null;
   childCount: number;
   folderCount: number;
   parentName?: string | null;

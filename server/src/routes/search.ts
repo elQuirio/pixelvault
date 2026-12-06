@@ -1,7 +1,7 @@
 import type { FastifyPluginCallback } from 'fastify';
 import { db } from "../db.js";
-import { items, itemTags, tags } from "../schema.js";
-import { eq, asc, desc, and, isNull, isNotNull, cosineDistance, exists, inArray } from "drizzle-orm";
+import { items, itemTags, tags, videoFrames } from "../schema.js";
+import { eq, asc, desc, and, isNull, isNotNull, cosineDistance, exists, inArray, sql } from "drizzle-orm";
 import { getEmbedding, toItemDto, isUuid } from "../utility.js";
 
 
@@ -18,10 +18,8 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
     const embedding = text ? await getEmbedding({type: 'text', value: text}) : null;
     if (text && !embedding) return reply.code(503).send({message: 'Error calling text embedding service'});
 
-    const orderBy = embedding ? asc(cosineDistance(items.itemVector, embedding)) : desc(items.createdAt);
     const conditions = [eq(items.userId, userId), isNull(items.deletedAt)];
-    
-    if (text) conditions.push(isNotNull(items.itemVector));
+
     if (tagList.length >0) {
       for (const tagUuid of tagList) {
         conditions.push(exists(
@@ -36,7 +34,12 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
       }
     }
 
-    const query = db.select({id: items.id, 
+    let rows;
+
+    if (embedding) {
+      const orderBy = asc(cosineDistance(items.itemVector, embedding));
+
+      const queryFoto = db.select({id: items.id, 
                                   fileUuid: items.fileUuid, 
                                   itemType: items.itemType, 
                                   originalName: items.originalName,
@@ -44,14 +47,61 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
                                   size: items.size,
                                   createdAt: items.createdAt,
                                   metadata: items.metadata,
+                                  embeddingStatus: items.embeddingStatus,
+                                  viewCount: items.viewCount,
+                                  lastViewedAt: items.lastViewedAt,
+                                  matchTime: sql<number | null>`null`,
+                                  frameUuid: sql<string | null>`null`,
+                                  distance: cosineDistance(items.itemVector, embedding).mapWith(Number),
+                                  })
+                          .from(items)
+                          .where(and(...conditions, isNotNull(items.itemVector)))
+                          .orderBy(orderBy)
+                          .limit(100);
+              
+      const queryVideo = db.selectDistinctOn([videoFrames.itemId], {id: items.id, 
+                                                                          fileUuid: items.fileUuid, 
+                                                                          itemType: items.itemType, 
+                                                                          originalName: items.originalName,
+                                                                          visibleName: items.visibleName,
+                                                                          size: items.size,
+                                                                          createdAt: items.createdAt,
+                                                                          metadata: items.metadata,
+                                                                          embeddingStatus: items.embeddingStatus,
+                                                                          viewCount: items.viewCount,
+                                                                          lastViewedAt: items.lastViewedAt,
+                                                                          matchTime: videoFrames.frameTime,
+                                                                          frameUuid: videoFrames.frameUuid,
+                                                                          distance: cosineDistance(videoFrames.frameVector, embedding).mapWith(Number),
+                                                                  }).from(videoFrames)
+                                                                    .innerJoin(items, eq(items.id, videoFrames.itemId))
+                                                                    .where(and(...conditions))
+                                                                    .orderBy(videoFrames.itemId, asc(cosineDistance(videoFrames.frameVector, embedding)));
+      
+      rows = (await Promise.all([queryFoto, queryVideo])).flat().sort((a, b) => a.distance - b.distance).slice(0, 100);
+
+    } else {
+      const orderBy = desc(items.createdAt);
+      const query = db.select({id: items.id, 
+                                  fileUuid: items.fileUuid, 
+                                  itemType: items.itemType, 
+                                  originalName: items.originalName,
+                                  visibleName: items.visibleName,
+                                  size: items.size,
+                                  createdAt: items.createdAt,
+                                  metadata: items.metadata,
+                                  embeddingStatus: items.embeddingStatus,
+                                  matchTime: sql<number | null>`null`,
+                                  frameUuid: sql<string | null>`null`,
                                   viewCount: items.viewCount,
                                   lastViewedAt: items.lastViewedAt,
                                   })
-    .from(items)
-    .where(and(...conditions))
-    .orderBy(orderBy);
+      .from(items)
+      .where(and(...conditions))
+      .orderBy(orderBy);
 
-    const rows = text ? await query.limit(100) : await query;
+      rows = await query;
+    }
 
     const tgs = await db.select({itemId: itemTags.itemId, tagId: tags.tagUuid}).from(itemTags).innerJoin(tags, eq(tags.id, itemTags.tagId)).where(inArray(itemTags.itemId,rows.map((r) => r.id)));
 
@@ -61,7 +111,12 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
       tgsMap.set(row.itemId, value ? [...value, row.tagId] : [row.tagId])
     }
 
-    return {data: { items: rows.map((r) => ({...toItemDto(r), itemTagIds:  tgsMap.get(r.id) ?? [] })) }};
+    return {data: { items: rows.map((r) => (
+      {...toItemDto(r), 
+        matchTime: r.matchTime,
+        itemTagIds:  tgsMap.get(r.id) ?? [],
+        thumbnail: r.frameUuid ? `/items/${r.fileUuid}/thumbnail?frameId=${r.frameUuid}` : toItemDto(r).thumbnail,
+      }) )}};
   })
 
   done();

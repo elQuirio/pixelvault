@@ -90,6 +90,31 @@
   text-align: center;
 }
 
+.embeddingStatusBadge {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 4px;
+  z-index: 2;
+}
+
+.embeddingStatusFailed {
+  color: #fbbf24;
+}
+
+.embeddingStatusSpinner {
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
 
 @media (max-width: 768px) {
     .gridContainer {

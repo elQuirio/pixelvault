@@ -1,5 +1,5 @@
 import { db } from "../src/db.js";
-import { items, users, tags, itemTags } from "../src/schema.js";
+import { items, users, tags, itemTags, videoFrames } from "../src/schema.js";
 import argon2 from "argon2";
 
 export async function seed() {
@@ -35,4 +35,16 @@ export async function createTag({userId, itemId, tagName}: {userId: number, item
 export async function linkTag({tagId, itemId}: {tagId: number, itemId: number}) {
     const [itemTag] = await db.insert(itemTags).values({ tagId, itemId }).returning({ itemTagId: itemTags.id });
     return { itemTagId: itemTag.itemTagId };
+}
+
+export async function createVideo({userId, fileName, frames}: {userId: number, fileName: string, frames: {time: number, vector: number[]}[]}) {
+    const [video] = await db.insert(items).values({visibleName: fileName, originalName: fileName, userId, itemType: 'video', ext: 'mp4', embeddingStatus: 'done'}).returning({ itemId: items.id, itemUuid: items.fileUuid });
+    await db.insert(videoFrames).values(frames.map((f) => ({ itemId: video.itemId, frameTime: f.time, frameVector: f.vector })));
+    return video;
+}
+
+export function unitVector(i: number) {
+    const v = new Array(768).fill(0);
+    v[i] = 1;
+    return v;
 }

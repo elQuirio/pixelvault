@@ -1,4 +1,4 @@
-import { unlink } from "node:fs/promises";
+import { unlink, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import ffmpeg from "fluent-ffmpeg";
 import ffprobeStatic from 'ffprobe-static';
@@ -63,6 +63,36 @@ export async function generateVideoThumbnail(filepath: string, fileUuid: string,
   await safeUnlink(tempFrame);
 }
 
+export async function extractFrames({videoPath, outDir}: {videoPath: string, outDir: string}): Promise<{ path: string, time: number }[]> {
+
+  const times: number[] = [];
+  await new Promise<void>((resolve, reject) => {
+    // frame selection:
+    // -  always keep the first frame
+    // -  keep a frame every 10s at most
+    // -  keep every scene change (scene > 0.3).
+    ffmpeg(videoPath)
+    .on('end', () => resolve())
+    .on('error', (err) => reject(err))
+    .on('stderr', (line) => {
+      const match = line.match(/pts_time:([\d.]+)/);
+      if (match) times.push(Number(match[1]));
+    })
+    .videoFilters("select='isnan(prev_selected_t) + gte(t-prev_selected_t,10) + gt(scene,0.3)',showinfo,scale=384:-2")
+    .outputOptions(['-fps_mode vfr', '-q:v 3'])
+    .output(join(outDir, 'f_%05d.jpg'))
+    .run();
+  });
+  
+  const fileValues = await readdir(outDir);
+  const files = fileValues.filter((f) => f.startsWith('f_')).sort();
+  if (files.length !== times.length) throw new Error('Error processing frames.');
+
+  const output = files.map((f, i) => ({path: join(outDir, f), time: times[i]}));
+  
+  return output;
+}
+
 
 export async function collectSubtree({rootId, userId, deletedAt}: {rootId: number, userId: number, deletedAt?: Date | null}): Promise<number[]> {
   const subtreeList = new Set<number>();
@@ -125,7 +155,7 @@ export async function getFolderSizes({userId}: {userId: number}) {
   return folderSize;
 }
 
-type ToItemDtoParam = Pick<typeof items.$inferSelect, 'fileUuid' | 'originalName' | 'visibleName' | 'size' | 'itemType' | 'createdAt' | 'metadata' | 'viewCount' | 'lastViewedAt'> 
+type ToItemDtoParam = Pick<typeof items.$inferSelect, 'fileUuid' | 'originalName' | 'visibleName' | 'size' | 'itemType' | 'createdAt' | 'metadata' | 'viewCount' | 'lastViewedAt' | 'embeddingStatus'> 
       & { childCount?: number; folderCount?: number; parentName?: string | null };
 
 export function toItemDto(row: ToItemDtoParam) {
@@ -144,6 +174,7 @@ export function toItemDto(row: ToItemDtoParam) {
           parentName: row.parentName ?? null,
           lastViewedAt: row.lastViewedAt ?? null,
           viewCount: row.viewCount,
+          embeddingStatus: row.embeddingStatus ?? null,
         }
 }
 
@@ -176,5 +207,26 @@ export async function getEmbedding({type, value} : { type: 'image' | 'text', val
   }
 }
 
+
+
+export async function getBatchEmbedding({paths} : {paths: string[]}): Promise<number[][] | null> {
+  try {
+      const resp = await fetch(`${process.env.ML_URL}/embed/images`, {
+        method: 'POST',
+        headers: {"Content-Type": 'application/json'},
+        body: JSON.stringify({paths}),
+        signal: AbortSignal.timeout(120000),
+      });
+    
+    if (!resp.ok) throw new Error(`ML service responded ${resp.status}`);
+
+    const respJson = await resp.json() as { "embeddings": number[][] };
+    return respJson.embeddings;
+
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
 
 export const { itemVector: _ , ...itemColumns} = getTableColumns(items);

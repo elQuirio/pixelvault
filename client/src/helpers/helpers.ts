@@ -26,7 +26,7 @@ export function getVideoDuration(item: Item) {
 export function formatDuration(duration: number): string {
     const h = Math.floor(duration / 3600);
     const m = Math.floor((duration % 3600) / 60);
-    const s = duration % 60;
+    const s = Math.floor(duration % 60);
 
     const ss = String(s).padStart(2, '0');
     if (h === 0) return `${m}:${ss}`;
