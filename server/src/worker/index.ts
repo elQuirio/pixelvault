@@ -44,12 +44,12 @@ const client = new Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 
 await client.query('LISTEN video_pending');
-client.on('notification', () => { drain() });
+client.on('notification', () => { void drain() });
 client.on('error', (err) => {
     console.error('Worker error:', err);
     process.exit(1);
 });
 
-setInterval(() => drain(), 3600000);
+setInterval(() => void drain(), 3600000);
 
-drain();
+void drain();

@@ -91,6 +91,8 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
                                   createdAt: items.createdAt,
                                   metadata: items.metadata,
                                   embeddingStatus: items.embeddingStatus,
+                                  matchTime: sql<number | null>`null`,
+                                  frameUuid: sql<string | null>`null`,
                                   viewCount: items.viewCount,
                                   lastViewedAt: items.lastViewedAt,
                                   })
@@ -111,9 +113,9 @@ export const searchRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     return {data: { items: rows.map((r) => (
       {...toItemDto(r), 
-        matchTime: 'matchTime' in r ? r.matchTime : null,
+        matchTime: r.matchTime,
         itemTagIds:  tgsMap.get(r.id) ?? [],
-        thumbnail: ('frameUuid' in r && r.frameUuid) ? `/items/${r.fileUuid}/thumbnail?frameId=${r.frameUuid}` : toItemDto(r).thumbnail,
+        thumbnail: r.frameUuid ? `/items/${r.fileUuid}/thumbnail?frameId=${r.frameUuid}` : toItemDto(r).thumbnail,
       }) )}};
   })
 
