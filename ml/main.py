@@ -4,6 +4,8 @@ import torch
 from transformers import AutoModel, AutoProcessor
 from PIL import Image, ImageOps
 import os
+import numpy as np
+from insightface.app import FaceAnalysis
 
 app = FastAPI()
 
@@ -55,3 +57,26 @@ def embed_images_batch(req: BatchImageRequest):
         vectors = model.get_image_features(**inputs)
     vectors = vectors / vectors.norm(dim=-1, keepdim=True)
     return {"embeddings": vectors.tolist()}
+
+
+face_app = FaceAnalysis(name="buffalo_l", allowed_modules=["detection", "recognition"], providers=["CPUExecutionProvider"])
+face_app.prepare(ctx_id=-1, det_size=(640, 640))
+
+@app.post("/faces")
+def detect_faces(req: BatchImageRequest):
+    for path in req.paths:
+        if not os.path.exists(path):
+            raise HTTPException(status_code=404, detail=f'Image not found: {path}')
+    results = []
+    for path in req.paths:
+        image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+        # cnvert RGB to BGR as requested by OpenCV
+        bgr = np.ascontiguousarray(np.array(image)[:, :, ::-1])
+        faces = face_app.get(bgr)
+        results.append([{
+            "bbox": f.bbox.tolist(),
+            "kps": f.kps.flatten().tolist(),
+            "detScore": float(f.det_score),
+            "embedding": f.normed_embedding.tolist(),
+        } for f in faces])
+    return {"faces": results}

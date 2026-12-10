@@ -33,6 +33,7 @@ export const items = pgTable("items", {
   itemHash: text("item_hash"),
   itemVector: vector("item_vector", { dimensions: 768 }),
   embeddingStatus: text('embedding_status', { enum: EMBEDDING_STATUS}),
+  faceStatus: text('face_status', { enum: EMBEDDING_STATUS}),
   createdAt: timestamp("created_at").defaultNow(),
   deletedAt: timestamp('deleted_at'),
   updatedAt: timestamp("updated_at")
@@ -86,4 +87,30 @@ export const videoFrames = pgTable('video_frames', {
   frameVector: vector('frame_vector', { dimensions: 768 }).notNull(),
 }, (table) => [
   index('video_frames_item_id').on(table.itemId),
+])
+
+
+export const faces = pgTable('faces', {
+  id: serial('id').primaryKey(),
+  faceUuid: uuid('face_uuid').defaultRandom().notNull().unique(),
+  itemId: integer('item_id').notNull().references((): AnyPgColumn => items.id, {onDelete: 'cascade'}),
+  frameTime: real('frame_time'),
+  bbox: real('bbox').array().notNull(),
+  kps: real('kps').array().notNull(),
+  detScore: real('det_score').notNull(),
+  faceEmbedding: vector('face_embedding', { dimensions: 512 }).notNull(),
+  personId: integer('person_id').references((): AnyPgColumn => persons.id, {onDelete: 'set null'}),
+}, (table) => [
+  index('faces_item_id').on(table.itemId),
+  index('faces_person_id').on(table.personId),
+])
+
+
+export const persons = pgTable('persons', {
+  id: serial('id').primaryKey(),
+  personUuid: uuid('person_uuid').defaultRandom().notNull().unique(),
+  userId: integer('user_id').notNull().references((): AnyPgColumn => users.id, {onDelete: 'cascade'}),
+  name: text('name'),
+}, (table) => [
+  index('persons_user_id').on(table.userId),
 ])

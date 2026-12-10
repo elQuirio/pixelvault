@@ -33,3 +33,4 @@ dist-ssr
 *.sw?
 
 /ml/.venv/*
+/ml/__pycache__
