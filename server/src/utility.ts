@@ -10,6 +10,7 @@ import { eq, and, isNull, getTableColumns } from "drizzle-orm";
 import { pipeline } from "node:stream/promises";
 import { createHash } from "node:crypto"
 import { createReadStream } from "node:fs";
+import type { Face } from "./types/types.js";
 
 
 ffmpeg.setFfprobePath(ffprobeStatic.path);
@@ -228,5 +229,28 @@ export async function getBatchEmbedding({paths} : {paths: string[]}): Promise<nu
     return null;
   }
 }
+
+
+
+export async function getFacesEmbedding({paths} : {paths: string[]}): Promise<Face[][] | null> {
+  try {
+      const resp = await fetch(`${process.env.ML_URL}/embed/faces`, {
+        method: 'POST',
+        headers: {"Content-Type": 'application/json'},
+        body: JSON.stringify({paths}),
+        signal: AbortSignal.timeout(600000),
+      });
+    
+    if (!resp.ok) throw new Error(`ML service responded ${resp.status}`);
+
+    const respJson = await resp.json() as { "faces": Face[][] };
+    return respJson.faces;
+
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
 
 export const { itemVector: _ , ...itemColumns} = getTableColumns(items);

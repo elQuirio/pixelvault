@@ -62,7 +62,7 @@ def embed_images_batch(req: BatchImageRequest):
 face_app = FaceAnalysis(name="buffalo_l", allowed_modules=["detection", "recognition"], providers=["CPUExecutionProvider"])
 face_app.prepare(ctx_id=-1, det_size=(640, 640))
 
-@app.post("/faces")
+@app.post("/embed/faces")
 def detect_faces(req: BatchImageRequest):
     for path in req.paths:
         if not os.path.exists(path):
