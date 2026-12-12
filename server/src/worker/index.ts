@@ -4,7 +4,7 @@ import { eq, asc, and, isNull } from "drizzle-orm";
 import { items } from "../schema.js";
 import { processVideo } from "./processVideo.js";
 import { Client } from "pg";
-import { processPhotoFaces } from "./processFaces.js";
+import { processPhotoFaces, processVideoFaces } from "./processFaces.js";
 
 async function nextPendingVideo() {
     const [nextVideo] = await db.select({itemId: items.id, fileUuid: items.fileUuid, ext: items.ext}).from(items)
@@ -16,8 +16,8 @@ async function nextPendingVideo() {
 }
 
 async function nextPendingFace() {
-    const [nextFace] = await db.select({itemId: items.id, fileUuid: items.fileUuid, ext: items.ext}).from(items)
-        .where(and(eq(items.faceStatus, 'pending'), eq(items.itemType, 'image'), isNull(items.deletedAt) ))
+    const [nextFace] = await db.select({itemId: items.id, fileUuid: items.fileUuid, ext: items.ext, itemType: items.itemType}).from(items)
+        .where(and(eq(items.faceStatus, 'pending'), isNull(items.deletedAt) ))
         .orderBy(asc(items.createdAt))
         .limit(1);
 
@@ -48,7 +48,11 @@ async function drain() {
             if (!nextFace.ext) {
                 await db.update(items).set({faceStatus: 'failed'}).where(eq(items.id, nextFace.itemId));
             } else {
-                await processPhotoFaces({itemId: nextFace.itemId, fileUuid: nextFace.fileUuid, ext: nextFace.ext});
+                if (nextFace.itemType === 'video') {
+                    await processVideoFaces({itemId: nextFace.itemId, fileUuid: nextFace.fileUuid, ext: nextFace.ext});
+                } else {
+                    await processPhotoFaces({itemId: nextFace.itemId, fileUuid: nextFace.fileUuid, ext: nextFace.ext});
+                }
             }
             nextFace = await nextPendingFace();
         }
