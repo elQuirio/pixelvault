@@ -235,7 +235,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         
         const [savedItem] = await db
             .insert(items)
-            .values({ fileUuid, ext, originalName, parentId, visibleName: originalName, size, userId, metadata, itemType, itemHash, itemVector: vector, embeddingStatus: itemType === 'video' ? 'pending' : null }).returning();
+            .values({ fileUuid, ext, originalName, parentId, visibleName: originalName, size, userId, metadata, itemType, itemHash, itemVector: vector, embeddingStatus: itemType === 'video' ? 'pending' : null, faceStatus: ['image', 'video'].includes(itemType) ? 'pending' : null }).returning();
 
         saved.push(toItemDto(savedItem));
 
@@ -245,8 +245,8 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         }
     }
     
-    if (saved.some((s) => s.itemType === 'video')) {
-        await db.execute(sql`NOTIFY video_pending`)
+    if (saved.some((s) => ['video','image'].includes(s.itemType))) {
+        await db.execute(sql`NOTIFY work_pending`)
     }
 
     return { data: {uploaded: saved, skipped }};

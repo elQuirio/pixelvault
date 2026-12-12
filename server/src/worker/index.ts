@@ -64,7 +64,7 @@ async function drain() {
 const client = new Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 
-await client.query('LISTEN video_pending');
+await client.query('LISTEN work_pending');
 client.on('notification', () => { void drain() });
 client.on('error', (err) => {
     console.error('Worker error:', err);
