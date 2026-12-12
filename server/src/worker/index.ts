@@ -4,6 +4,7 @@ import { eq, asc, and, isNull } from "drizzle-orm";
 import { items } from "../schema.js";
 import { processVideo } from "./processVideo.js";
 import { Client } from "pg";
+import { processPhotoFaces } from "./processFaces.js";
 
 async function nextPendingVideo() {
     const [nextVideo] = await db.select({itemId: items.id, fileUuid: items.fileUuid, ext: items.ext}).from(items)
@@ -12,6 +13,15 @@ async function nextPendingVideo() {
         .limit(1);
 
     return nextVideo;
+}
+
+async function nextPendingFace() {
+    const [nextFace] = await db.select({itemId: items.id, fileUuid: items.fileUuid, ext: items.ext}).from(items)
+        .where(and(eq(items.faceStatus, 'pending'), eq(items.itemType, 'image'), isNull(items.deletedAt) ))
+        .orderBy(asc(items.createdAt))
+        .limit(1);
+
+    return nextFace;
 }
 
 let running = false;
@@ -32,8 +42,19 @@ async function drain() {
             next = await nextPendingVideo();
         }
 
+        let nextFace = await nextPendingFace();
+
+        while (nextFace) {
+            if (!nextFace.ext) {
+                await db.update(items).set({faceStatus: 'failed'}).where(eq(items.id, nextFace.itemId));
+            } else {
+                await processPhotoFaces({itemId: nextFace.itemId, fileUuid: nextFace.fileUuid, ext: nextFace.ext});
+            }
+            nextFace = await nextPendingFace();
+        }
+
     } catch (err) {
-        console.error(`Error processing video:`, err);
+        console.error(`Worker drain error`, err);
     }
     finally {
         running = false;
