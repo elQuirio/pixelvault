@@ -64,7 +64,7 @@ export async function generateVideoThumbnail(filepath: string, fileUuid: string,
   await safeUnlink(tempFrame);
 }
 
-export async function extractFrames({videoPath, outDir}: {videoPath: string, outDir: string}): Promise<{ path: string, time: number }[]> {
+export async function extractFrames({videoPath, outDir, width=384}: {videoPath: string, outDir: string, width?: number}): Promise<{ path: string, time: number }[]> {
 
   const times: number[] = [];
   await new Promise<void>((resolve, reject) => {
@@ -79,7 +79,7 @@ export async function extractFrames({videoPath, outDir}: {videoPath: string, out
       const match = line.match(/pts_time:([\d.]+)/);
       if (match) times.push(Number(match[1]));
     })
-    .videoFilters("select='isnan(prev_selected_t) + gte(t-prev_selected_t,10) + gt(scene,0.3)',showinfo,scale=384:-2")
+    .videoFilters(`select='isnan(prev_selected_t) + gte(t-prev_selected_t,10) + gt(scene,0.3)',showinfo,scale='min(${width},iw)':-2`)
     .outputOptions(['-fps_mode vfr', '-q:v 3'])
     .output(join(outDir, 'f_%05d.jpg'))
     .run();
