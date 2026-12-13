@@ -6,9 +6,10 @@ import { items, faces } from "../schema.js";
 import { eq } from "drizzle-orm";
 import { rm, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { clusterFaces } from "./clusterFaces.js";
 import sharp from "sharp";
 
-export async function processPhotoFaces({itemId, fileUuid, ext}: {itemId: number, fileUuid: string, ext: string}): Promise<void> {
+export async function processPhotoFaces({itemId, fileUuid, ext, userId}: {itemId: number, fileUuid: string, ext: string, userId: number}): Promise<void> {
     try {
         const photoPath = join(ORIGINAL_DIR, `${fileUuid}.${ext}`);
 
@@ -17,7 +18,7 @@ export async function processPhotoFaces({itemId, fileUuid, ext}: {itemId: number
 
         const rows = embedding[0].map((f) => ({ itemId, bbox: f.bbox, detScore: f.detScore, faceEmbedding: f.embedding, kps: f.kps}));
 
-        await saveFaces({itemId, fileUuid, rows, sourcePaths: rows.map(() => photoPath)});
+        await saveFaces({itemId, fileUuid, rows, sourcePaths: rows.map(() => photoPath), userId});
 
     } catch (err) {
         console.error(`Error processing faces for item ${itemId}:`, err);
@@ -25,7 +26,7 @@ export async function processPhotoFaces({itemId, fileUuid, ext}: {itemId: number
     }
 }
 
-export async function processVideoFaces({itemId, fileUuid, ext}: {itemId: number, fileUuid: string, ext: string}): Promise<void> {
+export async function processVideoFaces({itemId, fileUuid, ext, userId}: {itemId: number, fileUuid: string, ext: string, userId: number}): Promise<void> {
     const tmpDir = await mkdtemp(join(tmpdir(), 'pv-faces-'));
 
     try {
@@ -49,7 +50,7 @@ export async function processVideoFaces({itemId, fileUuid, ext}: {itemId: number
             }) 
         }
 
-        await saveFaces({itemId, fileUuid, rows, sourcePaths});
+        await saveFaces({itemId, fileUuid, rows, sourcePaths, userId});
 
     } catch (err) {
         console.error(`Error processing faces for item ${itemId}:`, err);
@@ -60,7 +61,7 @@ export async function processVideoFaces({itemId, fileUuid, ext}: {itemId: number
 }
 
 
-async function saveFaces({itemId, fileUuid, rows, sourcePaths}: {itemId: number, fileUuid: string, rows: typeof faces.$inferInsert[], sourcePaths: string[]}) {
+async function saveFaces({itemId, fileUuid, rows, sourcePaths, userId}: {itemId: number, fileUuid: string, rows: typeof faces.$inferInsert[], sourcePaths: string[], userId: number}) {
     const {insertIds, deletedIds} = await db.transaction(async (tx) => {
         const deletedIds = await tx.delete(faces).where(eq(faces.itemId, itemId)).returning({faceUuid: faces.faceUuid});
         const insertIds = (rows.length > 0) ? await tx.insert(faces).values(rows).returning({faceUuid: faces.faceUuid}) : [];
@@ -88,6 +89,8 @@ async function saveFaces({itemId, fileUuid, rows, sourcePaths}: {itemId: number,
             .webp({ quality: 80 })
             .toFile(join(THUMBNAIL_DIR, `${fileUuid}_${insertIds[i].faceUuid}.webp`));
     }
+
+    await clusterFaces({itemId, userId});
 
     await db.update(items).set({faceStatus: 'done'}).where(eq(items.id, itemId));
 }

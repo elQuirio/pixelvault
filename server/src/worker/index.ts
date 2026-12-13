@@ -16,7 +16,7 @@ async function nextPendingVideo() {
 }
 
 async function nextPendingFace() {
-    const [nextFace] = await db.select({itemId: items.id, fileUuid: items.fileUuid, ext: items.ext, itemType: items.itemType}).from(items)
+    const [nextFace] = await db.select({itemId: items.id, fileUuid: items.fileUuid, ext: items.ext, itemType: items.itemType, userId: items.userId}).from(items)
         .where(and(eq(items.faceStatus, 'pending'), isNull(items.deletedAt) ))
         .orderBy(asc(items.createdAt))
         .limit(1);
@@ -49,9 +49,9 @@ async function drain() {
                 await db.update(items).set({faceStatus: 'failed'}).where(eq(items.id, nextFace.itemId));
             } else {
                 if (nextFace.itemType === 'video') {
-                    await processVideoFaces({itemId: nextFace.itemId, fileUuid: nextFace.fileUuid, ext: nextFace.ext});
+                    await processVideoFaces({itemId: nextFace.itemId, fileUuid: nextFace.fileUuid, ext: nextFace.ext, userId: nextFace.userId});
                 } else {
-                    await processPhotoFaces({itemId: nextFace.itemId, fileUuid: nextFace.fileUuid, ext: nextFace.ext});
+                    await processPhotoFaces({itemId: nextFace.itemId, fileUuid: nextFace.fileUuid, ext: nextFace.ext, userId: nextFace.userId});
                 }
             }
             nextFace = await nextPendingFace();
