@@ -1,7 +1,8 @@
 import type { FastifyPluginCallback } from 'fastify';
 import { db } from '../db.js';
 import { persons, faces, items } from '../schema.js';
-import { eq, desc, count, isNull, and, isNotNull } from 'drizzle-orm';
+import { eq, desc, count, isNull, and, isNotNull, sql, ne } from 'drizzle-orm';
+import { isUuid } from '../utility.js';
 
 export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
     app.get('/persons', {preHandler: [app.authenticate]}, async (req, reply) => {
@@ -27,6 +28,25 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         
         return reply.send({data: {persons: personsList.map((p) => ({id: p.personUuid, name: p.name, faceCount: p.faceCount, thumbnail: thumbnailMap.get(p.id) }) ) }});
 
+    });
+
+    app.patch('/persons/:id', {preHandler: [app.authenticate]}, async (req, reply) => {
+        const userId = req.user.id;
+        const { id: personUuid } = req.params as { id: string };
+        const { name } = (req.body ?? {}) as { name?: unknown };
+
+        if (!isUuid(personUuid)) return reply.code(404).send({message: 'Resource not found'});
+        if (!name || (typeof name !== 'string') || !name.trim()) return reply.code(400).send({message: 'Missing mandatory data'});
+
+        const [person] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), eq(persons.personUuid, personUuid)));
+        if (!person) return reply.code(404).send({message: 'Resource not found'});
+
+        const [personExists] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), sql`lower(${persons.name}) = lower(${name.trim()})`, ne(persons.personUuid, personUuid)) );
+        if (personExists) return reply.code(409).send({message: 'Name already in use'});
+
+        const [updatedPerson] = await db.update(persons).set({name: name.trim()}).where(eq(persons.id, person.personId)).returning({personUuid: persons.personUuid, personName: persons.name});
+        
+        return reply.send({data: { id: updatedPerson.personUuid, name: updatedPerson.personName }});
     });
 
     done();
