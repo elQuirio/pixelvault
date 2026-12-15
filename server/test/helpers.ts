@@ -1,5 +1,5 @@
 import { db } from "../src/db.js";
-import { items, users, tags, itemTags, videoFrames } from "../src/schema.js";
+import { items, users, tags, itemTags, videoFrames, persons, faces } from "../src/schema.js";
 import argon2 from "argon2";
 
 export async function seed() {
@@ -41,6 +41,14 @@ export async function createVideo({userId, fileName, frames}: {userId: number, f
     const [video] = await db.insert(items).values({visibleName: fileName, originalName: fileName, userId, itemType: 'video', ext: 'mp4', embeddingStatus: 'done'}).returning({ itemId: items.id, itemUuid: items.fileUuid });
     await db.insert(videoFrames).values(frames.map((f) => ({ itemId: video.itemId, frameTime: f.time, frameVector: f.vector })));
     return video;
+}
+
+export async function createPerson({userId, itemId, name, detScores}: {userId: number, itemId: number, name?: string, detScores: number[]}) {
+    const [person] = await db.insert(persons).values({ userId, name: name ?? null }).returning({ personId: persons.id, personUuid: persons.personUuid });
+    const embedding = new Array(512).fill(0);
+    embedding[0] = 1;
+    const faceRows = await db.insert(faces).values(detScores.map((detScore) => ({ itemId, personId: person.personId, bbox: [0, 0, 10, 10], kps: [], detScore, faceEmbedding: embedding }))).returning({ faceUuid: faces.faceUuid });
+    return { personId: person.personId, personUuid: person.personUuid, faceUuids: faceRows.map((f) => f.faceUuid) };
 }
 
 export function unitVector(i: number) {
