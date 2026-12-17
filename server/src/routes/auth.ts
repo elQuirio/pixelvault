@@ -8,7 +8,7 @@ import argon2 from 'argon2';
 export const authRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
   app.post('/auth/register', {config: {rateLimit: {max: 3, timeWindow: '1 hour' }}}, async (req, reply) => {
-    const { name, email, password } = req.body as {name?: string, email?: string, password?: string};
+    const { name, email, password } = (req.body ?? {}) as {name?: string, email?: string, password?: string};
     const ALLOW_REGISTRATION = process.env.ALLOW_REGISTRATION ?? 'false';
 
     if (ALLOW_REGISTRATION !== 'true') {
@@ -37,7 +37,7 @@ export const authRoutes: FastifyPluginCallback = (app, _opts, done) => {
   })
 
   app.post('/auth/login', {config: {rateLimit: {max: 15, timeWindow: '1 hour' }}}, async (req, reply) => {
-    const {name, password} = req.body as {name?: string, password?: string};
+    const {name, password} = (req.body ?? {}) as {name?: string, password?: string};
 
     if (!name || !password) {
       return reply.code(400).send({message: 'Missing mandatory data'});

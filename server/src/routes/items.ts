@@ -254,7 +254,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
 
     app.delete("/items", {preHandler: [app.authenticate]}, async (req, reply) => {
-    const { ids } = req.body as { ids: string[] };
+    const { ids } = (req.body ?? {}) as { ids: string[] };
     const userId = req.user.id;
     const idsToDelete : number[] = [];
 
@@ -282,7 +282,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     // restore bulk
     app.post('/items/restore', {preHandler: [app.authenticate]}, async (req, reply)=> {
-    const { ids } = req.body as { ids: string[] };
+    const { ids } = (req.body ?? {}) as { ids: string[] };
     const userId = req.user.id;
 
     if (!ids || ids.length === 0) {
@@ -321,7 +321,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     // permanent bulk
     app.delete('/items/permanent', {preHandler: [app.authenticate]}, async (req, reply) => {
-    const { ids } = req.body as { ids: string[] };
+    const { ids } = (req.body ?? {}) as { ids: string[] };
     const userId = req.user.id;
     const itemsToDelete: number[] = [];
 
@@ -357,7 +357,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
 
     app.post('/items', {preHandler: [app.authenticate]}, async (req, reply) => {
-    const { visibleName, parentId: parentIdString } = req.body as { visibleName: string, parentId?: string};
+    const { visibleName, parentId: parentIdString } = (req.body ?? {}) as { visibleName: string, parentId?: string};
     const userId = req.user.id;
     let parentFolder;
 
@@ -382,10 +382,10 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     app.patch('/items', {preHandler: [app.authenticate]}, async (req, reply) => {
 
-    const { ids, parentId: parentUUID } = req.body as {ids: string[], parentId: string};
+    const { ids, parentId: parentUUID } = (req.body ?? {}) as {ids: string[], parentId: string};
     const userId = req.user.id;
 
-    if(!parentUUID || ids.length === 0) {
+    if(!parentUUID || !Array.isArray(ids) || ids.length === 0) {
         return reply.code(400).send({message: 'Missing mandatory data'});
     }
 
@@ -434,7 +434,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     app.patch('/items/:id', {preHandler: [app.authenticate]}, async (req, reply) => {
     const { id } = req.params as {id: string};
-    const { visibleName: newVisibleName, parentId: parentUUID } = req.body as {visibleName?: string, parentId?: string};
+    const { visibleName: newVisibleName, parentId: parentUUID } = (req.body ?? {}) as {visibleName?: string, parentId?: string};
     const userId = req.user.id;
 
     if((!newVisibleName) && (!parentUUID)) {
@@ -492,7 +492,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     app.post('/items/count', {preHandler: [app.authenticate]}, async (req, reply) => {
     const userId = req.user.id;
-    const {mode, roots} = req.body as {mode: 'soft'|'permanent'|'restore', roots: string[]};
+    const {mode, roots} = (req.body ?? {}) as {mode: 'soft'|'permanent'|'restore', roots: string[]};
 
     if (!Array.isArray(roots) || roots.length === 0) {
         return reply.code(400).send({message: 'Missing mandatory data'});
