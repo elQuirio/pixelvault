@@ -2,7 +2,7 @@ import type { FastifyPluginCallback } from 'fastify';
 import { db } from '../db.js';
 import { persons, faces, items } from '../schema.js';
 import { eq, desc, count, isNull, and, isNotNull, sql, ne } from 'drizzle-orm';
-import { isUuid } from '../utility.js';
+import { isUuid, toItemDto, itemColumns } from '../utility.js';
 
 export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
     app.get('/persons', {preHandler: [app.authenticate]}, async (req, reply) => {
@@ -47,6 +47,23 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         const [updatedPerson] = await db.update(persons).set({name: name.trim()}).where(eq(persons.id, person.personId)).returning({personUuid: persons.personUuid, personName: persons.name});
         
         return reply.send({data: { id: updatedPerson.personUuid, name: updatedPerson.personName }});
+    });
+
+    app.get('/persons/:id/items', {preHandler: [app.authenticate]}, async (req, reply) => {
+        const userId = req.user.id;
+        const { id: personUuid } = req.params as { id: string };
+        if (!isUuid(personUuid)) return reply.code(404).send({message: 'Resource not found'});
+
+        const [person] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), eq(persons.personUuid, personUuid)));
+        if (!person) return reply.code(404).send({message: 'Resource not found'});
+
+        const rows = await db.selectDistinct({...itemColumns})
+                        .from(faces)
+                        .innerJoin(items, eq(faces.itemId, items.id))
+                        .where(and(isNull(items.deletedAt), eq(items.userId, userId), eq(faces.personId, person.personId)))
+                        .orderBy(desc(items.createdAt));
+
+        return reply.send({data: { items: rows.map(toItemDto) }});
     });
 
     done();

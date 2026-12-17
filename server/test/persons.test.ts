@@ -3,7 +3,7 @@ import { db } from "../src/db.js";
 import { sql, eq, } from "drizzle-orm";
 import { createUser, createItem, createPerson } from "./helpers.js";
 import { buildApp } from '../src/index.js';
-import { persons } from "../src/schema.js";
+import { persons, items } from "../src/schema.js";
 
 
 beforeEach(async () => {
@@ -173,4 +173,88 @@ describe('PATCH /api/persons/:id', () => {
         expect(resp3.statusCode).toBe(400);
     });
 
+});
+
+
+describe('GET /api/persons/:id/items', () => {
+    it('returns only the items where the person appears', async () => {
+        const {userId} = await createUser({});
+        const {itemId, itemUuid} = await createItem({userId, fileName: 'withPerson'});
+        const {itemId: otherItemId} = await createItem({userId, fileName: 'withOtherPerson'});
+        const {personUuid} = await createPerson({userId, itemId, detScores: [0.9]});
+        await createPerson({userId, itemId: otherItemId, detScores: [0.9]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: `/api/persons/${personUuid}/items`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        const items = resp.json().data.items;
+        expect(items).toHaveLength(1);
+        expect(items[0].id).toEqual(itemUuid);
+    });
+
+    it('returns an item once even if the person appears in it multiple times', async () => {
+        const {userId} = await createUser({});
+        const {itemId, itemUuid} = await createItem({userId, fileName: 'userItem'});
+        const {personUuid} = await createPerson({userId, itemId, detScores: [0.9, 0.8, 0.7]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: `/api/persons/${personUuid}/items`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+
+        const jsonItems = resp.json().data.items;
+        expect(jsonItems).toHaveLength(1);
+        expect(jsonItems[0].id).toEqual(itemUuid);
+    });
+
+    it('does not return items in the trash', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userItem'});
+        const {personUuid} = await createPerson({userId, itemId, detScores: [0.9]});
+
+        await db.update(items).set({deletedAt: new Date()}).where(eq(items.id, itemId));
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: `/api/persons/${personUuid}/items`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+
+        const jsonItems = resp.json().data.items;
+        expect(jsonItems).toHaveLength(0);
+    });
+
+
+    it('returns 404 for a person of another user', async () => {
+        const {userId} = await createUser({name: 'user'});
+
+        const {userId: otherUserId} = await createUser({name: 'otherUser'});
+        const {itemId: otherUserItemId} = await createItem({userId: otherUserId, fileName: 'otherUserPhoto'});
+        const {personUuid: otherUserPersonUuid} = await createPerson({userId: otherUserId, itemId: otherUserItemId, detScores: [0.8, 0.9]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: `/api/persons/${otherUserPersonUuid}/items`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(404);
+    });
 });
