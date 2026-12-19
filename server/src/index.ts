@@ -15,6 +15,7 @@ import { itemsRoutes } from "./routes/items.js";
 import { itemTagsRoutes } from './routes/itemsTags.js';
 import { tagsRoutes } from "./routes/tags.js";
 import { personsRoutes } from "./routes/persons.js";
+import { facesRoutes } from "./routes/faces.js";
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -90,6 +91,7 @@ export async function buildApp() {
     await api.register(authRoutes);
     await api.register(storageRoutes);
     await api.register(personsRoutes);
+    await api.register(facesRoutes);
   }, { prefix: '/api' });
 
   return app;
