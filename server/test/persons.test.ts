@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { db } from "../src/db.js";
-import { sql, eq, } from "drizzle-orm";
+import { sql, eq } from "drizzle-orm";
 import { createUser, createItem, createPerson } from "./helpers.js";
 import { buildApp } from '../src/index.js';
 import { persons, items, faces } from "../src/schema.js";
@@ -356,4 +356,122 @@ describe('DELETE /api/persons/:id/faces/:faceId', () => {
         expect(resp.statusCode).toBe(404);
     });
 
+});
+
+
+describe('POST /api/persons/:id/merge', () => {
+    it('merges source into target', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9, 0.8]});
+        const luigi = await createPerson({userId, itemId, name: 'Luigi', detScores: [0.9]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/merge`,
+            payload: { targetId: luigi.personUuid },
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        const jsonResp = resp.json();
+
+        expect(jsonResp.data).toEqual({id: luigi.personUuid, name: 'Luigi'});
+
+        const luigiFaces = await db.select().from(faces).where(eq(faces.personId, luigi.personId));
+        expect(luigiFaces.map((f) => f.faceUuid).sort()).toEqual([...mario.faceUuids, ...luigi.faceUuids].sort());
+
+        const marioPerson = await db.select().from(persons).where(eq(persons.personUuid, mario.personUuid));
+        expect(marioPerson).toHaveLength(0);
+    });
+
+    it('returns 400 when source and target are the same', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9, 0.8]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/merge`,
+            payload: { targetId: mario.personUuid.toUpperCase() },
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(400);
+
+        const marioFaces = await db.select().from(faces).where(eq(faces.personId, mario.personId));
+        expect(marioFaces.map((f) => f.faceUuid).sort()).toEqual([...mario.faceUuids].sort());
+
+        const [marioPerson] = await db.select().from(persons).where(eq(persons.id, mario.personId));
+        expect(marioPerson.id).toEqual(mario.personId);
+    });
+
+    it('returns 404 when target belongs to another user', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9, 0.8]});
+
+        const {userId: otherUserId} = await createUser({name: 'otherUser'});
+        const {itemId: otherUserItemId} = await createItem({userId: otherUserId, fileName: 'otherUserPhoto'});
+        const luigi = await createPerson({userId: otherUserId, itemId: otherUserItemId, name: 'Luigi', detScores: [0.9]});
+
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/merge`,
+            payload: { targetId: luigi.personUuid},
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(404);
+
+        const marioFaces = await db.select().from(faces).where(eq(faces.personId, mario.personId));
+        expect(marioFaces.map((f) => f.faceUuid).sort()).toEqual([...mario.faceUuids].sort());
+
+        const luigiFaces = await db.select().from(faces).where(eq(faces.personId, luigi.personId));
+        expect(luigiFaces.map((f) => f.faceUuid).sort()).toEqual([...luigi.faceUuids].sort());
+
+        const [marioPerson] = await db.select().from(persons).where(eq(persons.id, mario.personId));
+        expect(marioPerson.id).toEqual(mario.personId);
+    });
+
+    it('returns 400 when targetId is missing', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9, 0.8]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/merge`,
+            payload: {},
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(400);
+    });
+
+    it('returns 400 when targetId is invalid', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9, 0.8]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/merge`,
+            payload: {targetId: 'not-a-uuid'},
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(400);
+    });
 });

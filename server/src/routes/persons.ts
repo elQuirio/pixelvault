@@ -82,5 +82,30 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         return reply.code(204).send();
     });
 
+    app.post('/persons/:id/merge', {preHandler: [app.authenticate]}, async (req, reply) => {
+        const userId = req.user.id;
+        const { id: sourceUuid } = req.params as { id: string };
+        const { targetId: targetUuid } = (req.body ?? {}) as { targetId?: unknown };
+
+        if(!isUuid(sourceUuid)) return reply.code(404).send({message: 'Resource not found'});
+
+        if((typeof targetUuid !== 'string') || !isUuid(targetUuid)) return reply.code(400).send({message: 'Missing mandatory data'});
+
+        const [source] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), eq(persons.personUuid, sourceUuid)));
+        if (!source) return reply.code(404).send({message: 'Resource not found'});
+
+        const [target] = await db.select({personId: persons.id, personUuid: persons.personUuid, name: persons.name}).from(persons).where(and(eq(persons.userId, userId), eq(persons.personUuid, targetUuid)));
+        if (!target) return reply.code(404).send({message: 'Resource not found'});
+
+        if (source.personId === target.personId) return reply.code(400).send({message: 'Target and source are the same'});
+
+        await db.transaction(async (tx) => {
+            await tx.update(faces).set({personId: target.personId}).where(eq(faces.personId, source.personId));
+            await tx.delete(persons).where(and(eq(persons.userId, userId), eq(persons.id, source.personId)));
+        });
+
+        return reply.send({data: {id: target.personUuid, name: target.name}});
+    });
+
     done();
 }
