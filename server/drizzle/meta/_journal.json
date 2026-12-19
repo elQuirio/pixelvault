@@ -155,6 +155,13 @@
       "when": 1796929542455,
       "tag": "0021_sloppy_maggott",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797677541447,
+      "tag": "0022_sweet_giant_girl",
+      "breakpoints": true
     }
   ]
 }

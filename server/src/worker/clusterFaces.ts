@@ -37,7 +37,7 @@ export async function clusterFaces({itemId, userId}: {itemId: number, userId: nu
     
     const faceList = await db.select({faceId: faces.id, faceEmbedding: faces.faceEmbedding})
                 .from(faces).innerJoin(items, eq(items.id, faces.itemId))
-                .where(and(eq(items.id, itemId), eq(items.userId, userId), isNull(items.deletedAt), isNull(faces.personId), gte(faces.detScore, MIN_DET_SCORE)));
+                .where(and(eq(items.id, itemId), eq(items.userId, userId), isNull(items.deletedAt), isNull(faces.personId), gte(faces.detScore, MIN_DET_SCORE), eq(faces.excluded, false)));
 
     for (const face of faceList) {
         await assignPerson({faceId: face.faceId, userId, embedding: face.faceEmbedding});

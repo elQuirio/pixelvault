@@ -3,7 +3,7 @@ import { db } from "../src/db.js";
 import { sql, eq, } from "drizzle-orm";
 import { createUser, createItem, createPerson } from "./helpers.js";
 import { buildApp } from '../src/index.js';
-import { persons, items } from "../src/schema.js";
+import { persons, items, faces } from "../src/schema.js";
 
 
 beforeEach(async () => {
@@ -257,4 +257,103 @@ describe('GET /api/persons/:id/items', () => {
 
         expect(resp.statusCode).toBe(404);
     });
+});
+
+
+
+describe('DELETE /api/persons/:id/faces/:faceId', () => {
+    it('removes the face from the person and marks it excluded', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const {personId, personUuid, faceUuids} = await createPerson({userId, itemId, detScores: [0.9, 0.8]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'DELETE',
+            url: `/api/persons/${personUuid}/faces/${faceUuids[0]}`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(204);
+
+        const [removedFace] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuids[0]));
+        expect(removedFace.personId).toBeNull();
+        expect(removedFace.excluded).toBe(true);
+
+        const [otherFace] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuids[1]));
+        expect(otherFace.personId).toBe(personId);
+        expect(otherFace.excluded).toBe(false);
+    });
+
+    it('does not remove a face that belongs to a different person', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const {personId: personIdA, personUuid: personUuidA, faceUuids: faceUuidsA} = await createPerson({userId, itemId, detScores: [0.9, 0.8], name: 'personA'});
+        const {personId: personIdB, faceUuids: faceUuidsB} = await createPerson({userId, itemId, detScores: [0.9, 0.8], name: 'personB'});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'DELETE',
+            url: `/api/persons/${personUuidA}/faces/${faceUuidsB[0]}`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(404);
+
+        const [faceA] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuidsA[0]));
+        expect(faceA.personId).toBe(personIdA);
+        expect(faceA.excluded).toBe(false);
+
+        const [faceB] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuidsB[0]));
+        expect(faceB.personId).toBe(personIdB);
+        expect(faceB.excluded).toBe(false);
+    });
+
+    it('does not remove a face of a person that belongs to a different user', async () => {
+        const {userId} = await createUser({name: 'user'});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const {personId, faceUuids} = await createPerson({userId, itemId, detScores: [0.9, 0.8], name: 'userPerson'});
+
+        const {userId: otherUserId} = await createUser({name: 'otherUser'});
+        const {itemId: otherUserItemId} = await createItem({userId: otherUserId, fileName: 'otherUserPhoto'});
+        const {personId: otherUserPersonId, personUuid: otherUserPersonUuid, faceUuids: otherUserFaceUuids} = await createPerson({userId: otherUserId, itemId: otherUserItemId, detScores: [0.9, 0.8], name: 'otherUserPerson'});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'DELETE',
+            url: `/api/persons/${otherUserPersonUuid}/faces/${otherUserFaceUuids[0]}`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(404);
+
+        const [userFace] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuids[0]));
+        expect(userFace.personId).toBe(personId);
+        expect(userFace.excluded).toBe(false);
+
+        const [otherUserFace] = await db.select().from(faces).where(eq(faces.faceUuid, otherUserFaceUuids[0]));
+        expect(otherUserFace.personId).toBe(otherUserPersonId);
+        expect(otherUserFace.excluded).toBe(false);
+    });
+
+
+    it('returns 404 for an invalid face uuid', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const {personUuid} = await createPerson({userId, itemId, detScores: [0.9, 0.8]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'DELETE',
+            url: `/api/persons/${personUuid}/faces/abc123`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(404);
+    });
+
 });

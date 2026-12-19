@@ -66,5 +66,21 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         return reply.send({data: { items: rows.map(toItemDto) }});
     });
 
+    app.delete('/persons/:id/faces/:faceId', {preHandler: [app.authenticate]}, async (req, reply) => {
+        const userId = req.user.id;
+        const { id: personUuid, faceId: faceUuid } = req.params as { id: string, faceId: string };
+        if (!isUuid(personUuid) || !isUuid(faceUuid)) return reply.code(404).send({message: 'Resource not found'});
+
+        const [person] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), eq(persons.personUuid, personUuid)));
+        if (!person) return reply.code(404).send({message: 'Resource not found'});
+
+        const [face] = await db.select({faceId: faces.id}).from(faces).where(and(eq(faces.personId, person.personId), eq(faces.faceUuid, faceUuid)));
+        if (!face) return reply.code(404).send({message: 'Resource not found'});
+
+        await db.update(faces).set({personId: null, excluded: true}).where(eq(faces.id, face.faceId));
+
+        return reply.code(204).send();
+    });
+
     done();
 }

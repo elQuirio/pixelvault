@@ -11,7 +11,8 @@ import {
   index,
   uniqueIndex,
   vector,
-  real
+  real,
+  boolean,
 } from "drizzle-orm/pg-core";
 
 import { ITEM_TYPES, EMBEDDING_STATUS } from './types/types.js';
@@ -100,6 +101,7 @@ export const faces = pgTable('faces', {
   detScore: real('det_score').notNull(),
   faceEmbedding: vector('face_embedding', { dimensions: 512 }).notNull(),
   personId: integer('person_id').references((): AnyPgColumn => persons.id, {onDelete: 'set null'}),
+  excluded: boolean('excluded').notNull().default(false),
 }, (table) => [
   index('faces_item_id').on(table.itemId),
   index('faces_person_id').on(table.personId),
@@ -111,6 +113,7 @@ export const persons = pgTable('persons', {
   personUuid: uuid('person_uuid').defaultRandom().notNull().unique(),
   userId: integer('user_id').notNull().references((): AnyPgColumn => users.id, {onDelete: 'cascade'}),
   name: text('name'),
+  hidden: boolean('hidden').notNull().default(false),
 }, (table) => [
   index('persons_user_id').on(table.userId),
 ])
