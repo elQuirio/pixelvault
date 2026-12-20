@@ -60,6 +60,37 @@ describe('GET /api/persons', () => {
         expect(persons.findIndex((p: {id: string}) => p.id === otherUserPersonUuid)).toBe(-1);
     });
 
+    it('filters hidden persons', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+        const luigi = await createPerson({userId, itemId, name: 'Luigi', detScores: [0.9]});
+
+        await db.update(persons).set({hidden: true}).where(eq(persons.id, luigi.personId));
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp1 = await app.inject({
+            method: 'GET',
+            url: `/api/persons`,
+            cookies: { token },
+        });
+
+        expect(resp1.statusCode).toBe(200);
+        const jsonResp1 = resp1.json();
+        expect(jsonResp1.data.persons.map((p: {id: string}) => p.id)).toEqual([mario.personUuid]);
+
+        const resp2 = await app.inject({
+            method: 'GET',
+            url: `/api/persons?hidden=true`,
+            cookies: { token },
+        });
+
+        expect(resp2.statusCode).toBe(200);
+        const jsonResp2 = resp2.json();
+        expect(jsonResp2.data.persons.map((p: {id: string}) => p.id)).toEqual([luigi.personUuid]);
+    });
+
 });
 
 describe('PATCH /api/persons/:id', () => {
@@ -171,6 +202,93 @@ describe('PATCH /api/persons/:id', () => {
         });
 
         expect(resp3.statusCode).toBe(400);
+    });
+
+    it('correctly hides a person', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'PATCH',
+            url: `/api/persons/${mario.personUuid}`,
+            payload: { hidden: true },
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        const jsonResp = resp.json();
+        expect(jsonResp.data).toEqual({id: mario.personUuid, name: 'Mario', hidden: true});
+
+        const [updated] = await db.select({personId: persons.id, hidden: persons.hidden}).from(persons).where(eq(persons.id, mario.personId));
+        expect(updated.hidden).toBe(true);
+    });
+    
+    it('correctly un-hides a person', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+
+        await db.update(persons).set({hidden: true}).where(eq(persons.id, mario.personId));
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'PATCH',
+            url: `/api/persons/${mario.personUuid}`,
+            payload: { hidden: false },
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        const jsonResp = resp.json();
+        expect(jsonResp.data).toEqual({id: mario.personUuid, name: 'Mario', hidden: false});
+
+        const [updated] = await db.select({personId: persons.id, hidden: persons.hidden}).from(persons).where(eq(persons.id, mario.personId));
+        expect(updated.hidden).toBe(false);
+    });
+
+    it('returns 400 when a wrong parameter is used', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'PATCH',
+            url: `/api/persons/${mario.personUuid}`,
+            payload: { hidden: 'yes' },
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(400);
+
+        const [updated] = await db.select({personId: persons.id, hidden: persons.hidden}).from(persons).where(eq(persons.id, mario.personId));
+        expect(updated.hidden).toBe(false);
+    });
+
+    it('returns 400 when both parameters are sent', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'PATCH',
+            url: `/api/persons/${mario.personUuid}`,
+            payload: { hidden: true, name: 'Luigi' },
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(400);
+
+        const [updated] = await db.select({personId: persons.id, hidden: persons.hidden, name: persons.name}).from(persons).where(eq(persons.id, mario.personId));
+        expect(updated.hidden).toBe(false);
+        expect(updated.name).toBe('Mario');
     });
 
 });

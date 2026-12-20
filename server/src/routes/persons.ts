@@ -7,11 +7,13 @@ import { isUuid, toItemDto, itemColumns } from '../utility.js';
 export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
     app.get('/persons', {preHandler: [app.authenticate]}, async (req, reply) => {
         const userId = req.user.id;
+        const { hidden } = req.query as { hidden?: string };
+        const showHidden = hidden === 'true';
 
         const personsList = await db.select({id: persons.id, personUuid: persons.personUuid, name: persons.name, faceCount: count(faces.id)})
                             .from(persons)
                             .innerJoin(faces, eq(faces.personId, persons.id))
-                            .where(eq(persons.userId, userId))
+                            .where(and(eq(persons.userId, userId), eq(persons.hidden, showHidden)))
                             .groupBy(persons.id)
                             .orderBy(desc(count(faces.id)));
 
@@ -33,20 +35,33 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
     app.patch('/persons/:id', {preHandler: [app.authenticate]}, async (req, reply) => {
         const userId = req.user.id;
         const { id: personUuid } = req.params as { id: string };
-        const { name } = (req.body ?? {}) as { name?: unknown };
+        const { name, hidden } = (req.body ?? {}) as { name?: unknown, hidden?: unknown };
 
         if (!isUuid(personUuid)) return reply.code(404).send({message: 'Resource not found'});
-        if (!name || (typeof name !== 'string') || !name.trim()) return reply.code(400).send({message: 'Missing mandatory data'});
+
+        if (name === undefined && hidden === undefined) return reply.code(400).send({message: 'Missing mandatory data'});
+        if (name !== undefined && hidden !== undefined) return reply.code(400).send({message: 'Params name and hidden cannot be sent together'});
 
         const [person] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), eq(persons.personUuid, personUuid)));
         if (!person) return reply.code(404).send({message: 'Resource not found'});
 
-        const [personExists] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), sql`lower(${persons.name}) = lower(${name.trim()})`, ne(persons.personUuid, personUuid)) );
-        if (personExists) return reply.code(409).send({message: 'Name already in use'});
+        if (hidden !== undefined) {
+            if (typeof hidden !== 'boolean') return reply.code(400).send({message: 'Param hidden must be a boolean'});
 
-        const [updatedPerson] = await db.update(persons).set({name: name.trim()}).where(eq(persons.id, person.personId)).returning({personUuid: persons.personUuid, personName: persons.name});
-        
-        return reply.send({data: { id: updatedPerson.personUuid, name: updatedPerson.personName }});
+            const [updatedPerson] = await db.update(persons).set({hidden}).where(eq(persons.id, person.personId)).returning({personUuid: persons.personUuid, name: persons.name, hidden: persons.hidden});
+
+            return reply.send({data: { id: updatedPerson.personUuid, name: updatedPerson.name, hidden: updatedPerson.hidden }});
+        } 
+        else {
+            if ((typeof name !== 'string') || !name.trim()) return reply.code(400).send({message: 'Missing mandatory data'});
+
+            const [personExists] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), sql`lower(${persons.name}) = lower(${name.trim()})`, ne(persons.personUuid, personUuid)) );
+            if (personExists) return reply.code(409).send({message: 'Name already in use'});
+
+            const [updatedPerson] = await db.update(persons).set({name: name.trim()}).where(eq(persons.id, person.personId)).returning({personUuid: persons.personUuid, name: persons.name});
+
+            return reply.send({data: { id: updatedPerson.personUuid, name: updatedPerson.name }});
+        }
     });
 
     app.get('/persons/:id/items', {preHandler: [app.authenticate]}, async (req, reply) => {
