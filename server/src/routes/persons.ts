@@ -1,7 +1,7 @@
 import type { FastifyPluginCallback } from 'fastify';
 import { db } from '../db.js';
 import { persons, faces, items } from '../schema.js';
-import { eq, desc, count, isNull, and, isNotNull, sql, ne } from 'drizzle-orm';
+import { eq, desc, count, isNull, and, isNotNull, sql, ne, gt, countDistinct } from 'drizzle-orm';
 import { isUuid, toItemDto, itemColumns } from '../utility.js';
 
 export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
@@ -13,8 +13,10 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         const personsList = await db.select({id: persons.id, personUuid: persons.personUuid, name: persons.name, faceCount: count(faces.id)})
                             .from(persons)
                             .innerJoin(faces, eq(faces.personId, persons.id))
-                            .where(and(eq(persons.userId, userId), eq(persons.hidden, showHidden)))
+                            .innerJoin(items, eq(items.id, faces.itemId))
+                            .where(and(eq(persons.userId, userId), eq(persons.hidden, showHidden), isNull(items.deletedAt)))
                             .groupBy(persons.id)
+                            .having(gt(countDistinct(faces.itemId),1))
                             .orderBy(desc(count(faces.id)));
 
         const personThumbnail = await db.selectDistinctOn([faces.personId], {personId: faces.personId, fileUuid: items.fileUuid, faceUuid: faces.faceUuid})

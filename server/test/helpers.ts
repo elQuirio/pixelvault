@@ -51,6 +51,13 @@ export async function createPerson({userId, itemId, name, detScores}: {userId: n
     return { personId: person.personId, personUuid: person.personUuid, faceUuids: faceRows.map((f) => f.faceUuid) };
 }
 
+export async function addFace({itemId, personId}: {itemId: number, personId: number}) {
+    const embedding = new Array(512).fill(0);
+    embedding[0] = 1;
+    const [face] = await db.insert(faces).values({ itemId, personId, bbox: [0, 0, 10, 10], kps: [], detScore: 0.9, faceEmbedding: embedding }).returning({ faceUuid: faces.faceUuid });
+    return { faceUuid: face.faceUuid };
+}
+
 export function unitVector(i: number) {
     const v = new Array(768).fill(0);
     v[i] = 1;
