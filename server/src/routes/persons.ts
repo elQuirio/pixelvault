@@ -1,7 +1,7 @@
 import type { FastifyPluginCallback } from 'fastify';
 import { db } from '../db.js';
 import { persons, faces, items } from '../schema.js';
-import { eq, desc, count, isNull, and, isNotNull, sql, ne, gt, countDistinct } from 'drizzle-orm';
+import { eq, desc, or, isNull, and, isNotNull, sql, ne, gt, countDistinct } from 'drizzle-orm';
 import { isUuid, toItemDto, itemColumns } from '../utility.js';
 
 export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
@@ -10,14 +10,14 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         const { hidden } = req.query as { hidden?: string };
         const showHidden = hidden === 'true';
 
-        const personsList = await db.select({id: persons.id, personUuid: persons.personUuid, name: persons.name, faceCount: count(faces.id)})
+        const personsList = await db.select({id: persons.id, personUuid: persons.personUuid, name: persons.name, itemCount: countDistinct(items.id)})
                             .from(persons)
                             .innerJoin(faces, eq(faces.personId, persons.id))
                             .innerJoin(items, eq(items.id, faces.itemId))
                             .where(and(eq(persons.userId, userId), eq(persons.hidden, showHidden), isNull(items.deletedAt)))
                             .groupBy(persons.id)
-                            .having(gt(countDistinct(faces.itemId),1))
-                            .orderBy(desc(count(faces.id)));
+                            .having(or(gt(countDistinct(items.id),1), sql`bool_or(${faces.excluded})`))
+                            .orderBy(desc(countDistinct(items.id)));
 
         const personThumbnail = await db.selectDistinctOn([faces.personId], {personId: faces.personId, fileUuid: items.fileUuid, faceUuid: faces.faceUuid})
                             .from(faces)
@@ -30,8 +30,7 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
             if (person.personId) thumbnailMap.set(person.personId, `/items/${person.fileUuid}/thumbnail?frameId=${person.faceUuid}`);
         }
         
-        return reply.send({data: {persons: personsList.map((p) => ({id: p.personUuid, name: p.name, faceCount: p.faceCount, thumbnail: thumbnailMap.get(p.id) }) ) }});
-
+        return reply.send({data: {persons: personsList.map((p) => ({id: p.personUuid, name: p.name, itemCount: p.itemCount, thumbnail: thumbnailMap.get(p.id) }) ) }});
     });
 
     app.patch('/persons/:id', {preHandler: [app.authenticate]}, async (req, reply) => {

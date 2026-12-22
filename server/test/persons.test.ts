@@ -11,7 +11,7 @@ beforeEach(async () => {
 });
 
 describe('GET /api/persons', () => {
-    it('returns the persons of the user with face count and cover', async () => {
+    it('returns the persons of the user with item count and cover', async () => {
         const {userId} = await createUser({});
         const {itemId, itemUuid} = await createItem({userId, fileName: 'userPhoto1'});
         const {personUuid, faceUuids, personId} = await createPerson({userId, itemId, detScores: [0.8, 0.95]});
@@ -32,8 +32,33 @@ describe('GET /api/persons', () => {
 
         expect(respPersons).toHaveLength(1);
         expect(respPersons[0].id).toEqual(personUuid);
-        expect(respPersons[0].faceCount).toBe(3);
+        expect(respPersons[0].itemCount).toBe(2);
         expect(respPersons[0].thumbnail).toEqual(`/items/${itemUuid}/thumbnail?frameId=${faceUuids[1]}`);
+    });
+
+    it('returns a manually created person even if it appears in a single item', async () => {
+        const {userId} = await createUser({});
+        const {itemId, itemUuid} = await createItem({userId, fileName: 'userPhoto1'});
+        const {personUuid, faceUuids, personId} = await createPerson({userId, itemId, detScores: [0.95]});
+
+        await db.update(faces).set({excluded: true}).where(eq(faces.personId, personId));
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: '/api/persons',
+            cookies: { token } 
+        });
+
+        expect(resp.statusCode).toBe(200);
+
+        const respPersons = resp.json().data.persons;
+
+        expect(respPersons).toHaveLength(1);
+        expect(respPersons[0].id).toEqual(personUuid);
+        expect(respPersons[0].itemCount).toBe(1);
+        expect(respPersons[0].thumbnail).toEqual(`/items/${itemUuid}/thumbnail?frameId=${faceUuids[0]}`);
     });
 
     it('does not return the persons of a different user', async () => {
