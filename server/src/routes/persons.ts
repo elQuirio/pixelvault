@@ -2,7 +2,7 @@ import type { FastifyPluginCallback } from 'fastify';
 import { db } from '../db.js';
 import { persons, faces, items } from '../schema.js';
 import { eq, desc, or, isNull, and, isNotNull, sql, ne, gt, countDistinct } from 'drizzle-orm';
-import { isUuid, toItemDto, itemColumns } from '../utility.js';
+import { isUuid, toItemDto, itemColumns, getPersonThumbnails } from '../utility.js';
 
 export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
     app.get('/persons', {preHandler: [app.authenticate]}, async (req, reply) => {
@@ -19,16 +19,7 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
                             .having(or(gt(countDistinct(items.id),1), sql`bool_or(${faces.excluded})`))
                             .orderBy(desc(countDistinct(items.id)));
 
-        const personThumbnail = await db.selectDistinctOn([faces.personId], {personId: faces.personId, fileUuid: items.fileUuid, faceUuid: faces.faceUuid})
-                            .from(faces)
-                            .innerJoin(items, eq(items.id, faces.itemId))
-                            .where(and(eq(items.userId, userId), isNull(items.deletedAt), isNotNull(faces.personId)))
-                            .orderBy(faces.personId, desc(faces.detScore));
-
-        const thumbnailMap = new Map<number, string>();
-        for (const person of personThumbnail) {
-            if (person.personId) thumbnailMap.set(person.personId, `/items/${person.fileUuid}/thumbnail?frameId=${person.faceUuid}`);
-        }
+        const thumbnailMap = await getPersonThumbnails({userId});
         
         return reply.send({data: {persons: personsList.map((p) => ({id: p.personUuid, name: p.name, itemCount: p.itemCount, thumbnail: thumbnailMap.get(p.id) }) ) }});
     });
@@ -156,16 +147,7 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
                             .where(and(eq(persons.userId, userId), isNotNull(persons.name)))
                             .orderBy(persons.name);
         
-        const personThumbnail = await db.selectDistinctOn([faces.personId], {personId: faces.personId, fileUuid: items.fileUuid, faceUuid: faces.faceUuid})
-                            .from(faces)
-                            .innerJoin(items, eq(items.id, faces.itemId))
-                            .where(and(eq(items.userId, userId), isNull(items.deletedAt), isNotNull(faces.personId)))
-                            .orderBy(faces.personId, desc(faces.detScore));
-
-        const thumbnailMap = new Map<number, string>();
-        for (const person of personThumbnail) {
-            if (person.personId) thumbnailMap.set(person.personId, `/items/${person.fileUuid}/thumbnail?frameId=${person.faceUuid}`);
-        }
+        const thumbnailMap = await getPersonThumbnails({userId});
 
         return reply.send({data: {persons: personList.map((p) => ({id: p.personUuid, name: p.name, hidden: p.hidden, thumbnail: thumbnailMap.get(p.personId) })) }});
     });

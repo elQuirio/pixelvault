@@ -5,8 +5,8 @@ import ffprobeStatic from 'ffprobe-static';
 import ffmpegStatic from 'ffmpeg-static';
 import sharp from "sharp";
 import { db } from "./db.js";
-import { items } from "./schema.js";
-import { eq, and, isNull, getTableColumns } from "drizzle-orm";
+import { items, faces } from "./schema.js";
+import { eq, and, isNull, getTableColumns, isNotNull, desc } from "drizzle-orm";
 import { pipeline } from "node:stream/promises";
 import { createHash } from "node:crypto"
 import { createReadStream } from "node:fs";
@@ -250,6 +250,24 @@ export async function getFacesEmbedding({paths} : {paths: string[]}): Promise<Fa
     console.error(err);
     return null;
   }
+}
+
+
+export async function getPersonThumbnails({userId}: {userId: number}): Promise<Map<number, string>> {
+
+  const personThumbnail = await db.selectDistinctOn([faces.personId], {personId: faces.personId, fileUuid: items.fileUuid, faceUuid: faces.faceUuid})
+                                .from(faces)
+                                .innerJoin(items, eq(items.id, faces.itemId))
+                                .where(and(eq(items.userId, userId), isNull(items.deletedAt), isNotNull(faces.personId)))
+                                .orderBy(faces.personId, desc(faces.detScore));
+    
+  const thumbnailMap = new Map<number, string>();
+
+  for (const person of personThumbnail) {
+    if (person.personId) thumbnailMap.set(person.personId, `/items/${person.fileUuid}/thumbnail?frameId=${person.faceUuid}`);
+  }
+
+  return thumbnailMap;
 }
 
 
