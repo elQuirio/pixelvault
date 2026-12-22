@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { db } from "../db.js";
-import { items, itemTags, tags, videoFrames } from "../schema.js";
+import { items, itemTags, tags, videoFrames, faces } from "../schema.js";
 import { eq, asc, desc, and, isNull, isNotNull, inArray, notExists, count, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import exifr from 'exifr';
@@ -338,7 +338,15 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         itemsToDelete.push(...childrenItem);
     }
 
-    const deletedFrames = await db.select({frameUuid: videoFrames.frameUuid, itemUuid: items.fileUuid}).from(videoFrames).innerJoin(items, eq(items.id, videoFrames.itemId)).where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId)));
+    const deletedFrames = await db.select({frameUuid: videoFrames.frameUuid, itemUuid: items.fileUuid})
+                                .from(videoFrames)
+                                .innerJoin(items, eq(items.id, videoFrames.itemId))
+                                .where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId)));
+
+    const deletedFaces = await db.select({faceUuid: faces.faceUuid, itemUuid: items.fileUuid})
+                                .from(faces)
+                                .innerJoin(items, eq(items.id, faces.itemId))
+                                .where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId)));
 
     const deletedItems = await db.delete(items).where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId))).returning({uuid: items.fileUuid, ext: items.ext});
     for (const delItem of deletedItems) {
@@ -348,6 +356,10 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     for (const frame of deletedFrames) {
         await safeUnlink(join(THUMBNAIL_DIR, `${frame.itemUuid}_${frame.frameUuid}.webp`));
+    }
+
+    for (const face of deletedFaces) {
+        await safeUnlink(join(THUMBNAIL_DIR, `${face.itemUuid}_${face.faceUuid}.webp`));
     }
 
     await db.delete(tags).where(and(eq(tags.userId, userId), notExists(db.select().from(itemTags).where(and(eq(itemTags.tagId, tags.id))))));

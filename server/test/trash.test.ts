@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, onTestFinished } from "vitest";
 import { db } from "../src/db.js";
 import { sql, inArray, eq } from "drizzle-orm";
-import { seed, createItem, createTag, linkTag } from "./helpers.js";
+import { seed, createItem, createTag, linkTag, createPerson } from "./helpers.js";
+import { writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { safeUnlink } from "../src/utility.js";
 import { buildApp } from '../src/index.js';
 import { items, itemTags, tags } from "../src/schema.js";
 
@@ -95,7 +99,7 @@ describe('DELETE /api/items/permanent', () => {
         const {userId} = await seed();
         
         const {itemUuid: itemUuid1, itemId: itemId1} = await createItem({userId, fileName: 'userItem1'});
-        const {tagUuid: tagUuid1, tagId: tagId1} = await createTag({userId, itemId: itemId1, tagName: 'Tag Orphan'});
+        const {tagId: tagId1} = await createTag({userId, itemId: itemId1, tagName: 'Tag Orphan'});
 
         const {itemId: itemId2} = await createItem({userId, fileName: 'userItem2'});
         const {tagUuid: tagUuid2, tagId: tagId2} = await createTag({userId, itemId: itemId2, tagName: 'Tag Item'});
@@ -124,5 +128,39 @@ describe('DELETE /api/items/permanent', () => {
         const tstItemTag2 = await db.select({tagUuid: tags.tagUuid, tagName: tags.tagName}).from(itemTags).innerJoin(tags, eq(itemTags.tagId, tags.id)).where(eq(itemTags.itemId, itemId2));
         expect(tstItemTag2.length).toEqual(1);
         expect(tstItemTag2[0].tagUuid).toEqual(tagUuid2);
+    });
+
+    it('deletes the face thumbnails of the deleted items, keeping the others', async () => {
+        const {userId} = await seed();
+        const {itemUuid: trashedUuid, itemId: trashedId} = await createItem({userId, fileName: 'trashedPhoto'});
+        const {itemUuid: keptUuid, itemId: keptId} = await createItem({userId, fileName: 'keptPhoto'});
+        const trashedPerson = await createPerson({userId, itemId: trashedId, detScores: [0.9, 0.8]});
+        const keptPerson = await createPerson({userId, itemId: keptId, detScores: [0.9]});
+
+        const thumbnailsDir = join(process.env.STORAGE_DIR!, 'uploads', 'thumbnails');
+        const trashedFiles = trashedPerson.faceUuids.map((faceUuid) => join(thumbnailsDir, `${trashedUuid}_${faceUuid}.webp`));
+        const keptFile = join(thumbnailsDir, `${keptUuid}_${keptPerson.faceUuids[0]}.webp`);
+
+        for (const file of [...trashedFiles, keptFile]) {
+            await writeFile(file, 'test content');
+            onTestFinished(() => safeUnlink(file));
+        }
+
+        await db.update(items).set({ deletedAt: new Date() }).where(eq(items.id, trashedId));
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const res = await app.inject({
+            method: "DELETE",
+            url: "/api/items/permanent",
+            payload: { ids: [trashedUuid] },
+            cookies: { token },
+        });
+
+        expect(res.statusCode).toBe(204);
+        for (const file of trashedFiles) {
+            expect(existsSync(file)).toBe(false);
+        }
+        expect(existsSync(keptFile)).toBe(true);
     });
 });
