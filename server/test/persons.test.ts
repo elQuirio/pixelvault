@@ -709,3 +709,83 @@ describe('POST /api/persons/:id/items/:itemId/split', () => {
         expect(marioFaces).toHaveLength(2);
     });
 });
+
+
+describe('GET /api/persons/names', () => {
+    it('returns every named person sorted by name (including hidden and single item persons)', async () => {
+        const {userId} = await createUser({});
+        const {itemId, itemUuid} = await createItem({userId, fileName: 'userPhoto1'});
+        const {itemId: itemId2, itemUuid: itemUuid2} = await createItem({userId, fileName: 'userPhoto2'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+        const luigi = await createPerson({userId, itemId: itemId2, name: 'Luigi', detScores: [0.9]});
+        await createPerson({userId, itemId, detScores: [0.9]});
+
+        await db.update(persons).set({hidden: true}).where(eq(persons.id, luigi.personId));
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: '/api/persons/names',
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+
+        const jsonResp = resp.json();
+
+        expect(jsonResp.data.persons).toEqual([
+            {id: luigi.personUuid, name: 'Luigi', hidden: true, thumbnail: `/items/${itemUuid2}/thumbnail?frameId=${luigi.faceUuids[0]}`},
+            {id: mario.personUuid, name: 'Mario', hidden: false, thumbnail: `/items/${itemUuid}/thumbnail?frameId=${mario.faceUuids[0]}`},
+        ]);
+    });
+
+    it('does not return the persons of a different user', async () => {
+        const {userId} = await createUser({name: 'user'});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+
+        const {userId: otherUserId} = await createUser({name: 'otherUser'});
+        const {itemId: otherItemId} = await createItem({userId: otherUserId, fileName: 'otherUserPhoto'});
+        await createPerson({userId: otherUserId, itemId: otherItemId, name: 'Luigi', detScores: [0.9]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: '/api/persons/names',
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+
+        const jsonResp = resp.json();
+
+        expect(jsonResp.data.persons).toHaveLength(1);
+        expect(jsonResp.data.persons[0].id).toEqual(mario.personUuid);
+    });
+
+    it('returns a person whose items are all in the trash without thumbnail', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+
+        await db.update(items).set({deletedAt: new Date()}).where(eq(items.id, itemId));
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: '/api/persons/names',
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+
+        const jsonResp = resp.json();
+
+        expect(jsonResp.data.persons).toHaveLength(1);
+        expect(jsonResp.data.persons[0].id).toEqual(mario.personUuid);
+        expect(jsonResp.data.persons[0].thumbnail).toBeUndefined();
+    });
+});

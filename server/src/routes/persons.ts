@@ -150,5 +150,25 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         return reply.send({data: {id: newPerson.personUuid, name: null}});
     });
 
+    app.get('/persons/names', {preHandler: [app.authenticate]}, async (req, reply) => {
+        const userId = req.user.id;
+        const personList = await db.select({personUuid: persons.personUuid, personId: persons.id, name: persons.name, hidden: persons.hidden}).from(persons)
+                            .where(and(eq(persons.userId, userId), isNotNull(persons.name)))
+                            .orderBy(persons.name);
+        
+        const personThumbnail = await db.selectDistinctOn([faces.personId], {personId: faces.personId, fileUuid: items.fileUuid, faceUuid: faces.faceUuid})
+                            .from(faces)
+                            .innerJoin(items, eq(items.id, faces.itemId))
+                            .where(and(eq(items.userId, userId), isNull(items.deletedAt), isNotNull(faces.personId)))
+                            .orderBy(faces.personId, desc(faces.detScore));
+
+        const thumbnailMap = new Map<number, string>();
+        for (const person of personThumbnail) {
+            if (person.personId) thumbnailMap.set(person.personId, `/items/${person.fileUuid}/thumbnail?frameId=${person.faceUuid}`);
+        }
+
+        return reply.send({data: {persons: personList.map((p) => ({id: p.personUuid, name: p.name, hidden: p.hidden, thumbnail: thumbnailMap.get(p.personId) })) }});
+    });
+
     done();
 }
