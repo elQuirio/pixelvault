@@ -170,8 +170,10 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
     for await (const part of parts) {
         const fileUuid = randomUUID();
         const originalName = part.filename;
-        try {
         const tmpPath = join(ORIGINAL_DIR, `${fileUuid}.part`);
+        let filepath : string | null = null;
+
+        try {
         await pipeline(part.file, createWriteStream(tmpPath));
 
         if (part.file.truncated) {
@@ -186,7 +188,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         const itemType = isPhoto ? 'image' : (isVideo ? 'video' : 'file');
         const ext = isHeic ? 'jpg' : (fileType?.ext ?? 'bin');
     
-        const filepath = join(ORIGINAL_DIR, `${fileUuid}.${ext}`);
+        filepath = join(ORIGINAL_DIR, `${fileUuid}.${ext}`);
 
         if (isHeic) {
             const buffer = Buffer.from(await convert({
@@ -241,6 +243,10 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
         } catch (err) {
         req.log.error({ err, file: part.filename }, 'skipping failed file');
+        await safeUnlink(tmpPath);
+        if (filepath) await safeUnlink(filepath);
+        await safeUnlink(join(THUMBNAIL_DIR, `${fileUuid}.webp`));
+        await safeUnlink(join(THUMBNAIL_DIR, `${fileUuid}_frame.png`));
         continue;
         }
     }
