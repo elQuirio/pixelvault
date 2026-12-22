@@ -79,7 +79,18 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
                         .where(and(isNull(items.deletedAt), eq(items.userId, userId), eq(faces.personId, person.personId)))
                         .orderBy(desc(items.createdAt));
 
-        return reply.send({data: { items: rows.map(toItemDto) }});
+        const itemFaces = await db.selectDistinctOn([faces.itemId], {itemId: items.id, itemUuid: items.fileUuid, faceUuid: faces.faceUuid})
+                            .from(faces)
+                            .innerJoin(items, eq(items.id, faces.itemId))
+                            .where(and(eq(items.userId, userId), isNull(items.deletedAt), eq(faces.personId, person.personId)))
+                            .orderBy(faces.itemId, desc(faces.detScore));
+
+        const itemFacesMap = new Map<number, string>();
+        for (const itemFace of itemFaces) {
+            itemFacesMap.set(itemFace.itemId, `/items/${itemFace.itemUuid}/thumbnail?frameId=${itemFace.faceUuid}`);
+        }
+
+        return reply.send({data: { items: rows.map((r) => ({...toItemDto(r), thumbnail: itemFacesMap.get(r.id)})) }});
     });
 
     app.post('/persons/:id/merge', {preHandler: [app.authenticate]}, async (req, reply) => {

@@ -393,6 +393,32 @@ describe('GET /api/persons/:id/items', () => {
         expect(jsonItems[0].id).toEqual(itemUuid);
     });
 
+    it('uses the best face of the person in each item as thumbnail', async () => {
+        const {userId} = await createUser({});
+        const {itemId, itemUuid} = await createItem({userId, fileName: 'userPhoto1'});
+        const {itemId: itemId2, itemUuid: itemUuid2} = await createItem({userId, fileName: 'userPhoto2'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.8, 0.95]});
+        const {faceUuid: item2FaceUuid} = await addFace({itemId: itemId2, personId: mario.personId});
+        await createPerson({userId, itemId, name: 'Luigi', detScores: [0.99]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: `/api/persons/${mario.personUuid}/items`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        const respItems: {id: string, thumbnail: string}[] = resp.json().data.items;
+        expect(respItems).toHaveLength(2);
+
+        const item1 = respItems.find((i) => i.id === itemUuid);
+        const item2 = respItems.find((i) => i.id === itemUuid2);
+        expect(item1?.thumbnail).toBe(`/items/${itemUuid}/thumbnail?frameId=${mario.faceUuids[1]}`);
+        expect(item2?.thumbnail).toBe(`/items/${itemUuid2}/thumbnail?frameId=${item2FaceUuid}`);
+    });
+
     it('does not return items in the trash', async () => {
         const {userId} = await createUser({});
         const {itemId} = await createItem({userId, fileName: 'userItem'});
