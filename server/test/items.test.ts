@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, onTestFinished } from "vitest";
 import { db } from "../src/db.js";
-import { sql } from "drizzle-orm";
+import { sql, count } from "drizzle-orm";
+import { items } from "../src/schema.js";
 import { seed } from "./helpers.js";
 import { buildApp } from '../src/index.js';
 import { randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { writeFile, readdir } from "node:fs/promises";
 import { safeUnlink } from "../src/utility.js";
 import { join } from "node:path";
 import { createUser } from "./helpers.js";
@@ -234,3 +235,45 @@ describe('GET /api/items/:id/thumbnail', () => {
   });
 
 })
+
+describe('POST /api/upload', () => {
+  it('removes every file written to disk when processing fails', async () => {
+    const app = await buildApp();
+    const { userId } = await createUser({});
+    const token = app.jwt.sign({id: userId});
+    const originalsDir = join(process.env.STORAGE_DIR!, 'uploads', 'originals');
+    const thumbnailsDir = join(process.env.STORAGE_DIR!, 'uploads', 'thumbnails');
+    const originalsBefore = (await readdir(originalsDir)).sort();
+    const thumbnailsBefore = (await readdir(thumbnailsDir)).sort();
+
+    // fake mp4: a valid "ftyp" header so it is detected as video, then garbage so ffmpeg fails
+    const fakeVideo = Buffer.concat([
+      Buffer.from([0x00, 0x00, 0x00, 0x18]),
+      Buffer.from('ftypisom'),
+      Buffer.from([0x00, 0x00, 0x02, 0x00]),
+      Buffer.from('isomiso2'),
+      Buffer.alloc(2048, 0xab),
+    ]);
+    const boundary = 'testboundary';
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="broken.mp4"\r\nContent-Type: video/mp4\r\n\r\n`),
+      fakeVideo,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const resp = await app.inject({
+      method: 'POST',
+      url: '/api/upload',
+      cookies: { token },
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: body,
+    });
+
+    expect(resp.statusCode).toBe(200);
+    expect(resp.json().data.uploaded).toEqual([]);
+    expect((await readdir(originalsDir)).sort()).toEqual(originalsBefore);
+    expect((await readdir(thumbnailsDir)).sort()).toEqual(thumbnailsBefore);
+    const [itemsCount] = await db.select({ total: count() }).from(items);
+    expect(itemsCount.total).toBe(0);
+  });
+});
