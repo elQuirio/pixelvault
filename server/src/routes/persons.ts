@@ -83,22 +83,6 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         return reply.send({data: { items: rows.map(toItemDto) }});
     });
 
-    app.delete('/persons/:id/faces/:faceId', {preHandler: [app.authenticate]}, async (req, reply) => {
-        const userId = req.user.id;
-        const { id: personUuid, faceId: faceUuid } = req.params as { id: string, faceId: string };
-        if (!isUuid(personUuid) || !isUuid(faceUuid)) return reply.code(404).send({message: 'Resource not found'});
-
-        const [person] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), eq(persons.personUuid, personUuid)));
-        if (!person) return reply.code(404).send({message: 'Resource not found'});
-
-        const [face] = await db.select({faceId: faces.id}).from(faces).where(and(eq(faces.personId, person.personId), eq(faces.faceUuid, faceUuid)));
-        if (!face) return reply.code(404).send({message: 'Resource not found'});
-
-        await db.update(faces).set({personId: null, excluded: true}).where(eq(faces.id, face.faceId));
-
-        return reply.code(204).send();
-    });
-
     app.post('/persons/:id/merge', {preHandler: [app.authenticate]}, async (req, reply) => {
         const userId = req.user.id;
         const { id: sourceUuid } = req.params as { id: string };
@@ -122,6 +106,38 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         });
 
         return reply.send({data: {id: target.personUuid, name: target.name}});
+    });
+
+    app.post('/persons/:id/items/:itemId/split', {preHandler: [app.authenticate]}, async (req, reply) => {
+        const userId = req.user.id;
+        const { id: personUuid, itemId: itemUuid } = req.params as { id: string, itemId: string };
+
+        if(!isUuid(personUuid) || !isUuid(itemUuid)) return reply.code(404).send({message: 'Resource not found'});
+
+        const [person] = await db.select({personId: persons.id}).from(persons).where(and(eq(persons.userId, userId), eq(persons.personUuid, personUuid)));
+        if (!person) return reply.code(404).send({message: 'Resource not found'});
+
+        const [item] = await db.select({itemId: items.id})
+                        .from(items)
+                        .innerJoin(faces, eq(faces.itemId, items.id))
+                        .where(and(eq(faces.personId, person.personId), eq(items.fileUuid, itemUuid), isNull(items.deletedAt)));
+        
+        if (!item) return reply.code(404).send({message: 'Resource not found'});
+
+        const [itemCount] = await db.select({ count: countDistinct(items.id)})
+                        .from(items)
+                        .innerJoin(faces, eq(faces.itemId, items.id))
+                        .where(and(eq(faces.personId, person.personId), isNull(items.deletedAt)));
+
+        if (itemCount.count <= 1) return reply.code(400).send({message: 'Cannot split the only item of a person'});
+
+        const newPerson = await db.transaction(async (tx) => {
+            const [np] = await tx.insert(persons).values({userId}).returning({personId: persons.id, personUuid: persons.personUuid});
+            await tx.update(faces).set({personId: np.personId, excluded: true}).where(and(eq(faces.personId, person.personId), eq(faces.itemId, item.itemId)));
+            return {personId: np.personId, personUuid: np.personUuid};
+        });
+
+        return reply.send({data: {id: newPerson.personUuid, name: null}});
     });
 
     done();

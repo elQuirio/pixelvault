@@ -411,104 +411,6 @@ describe('GET /api/persons/:id/items', () => {
 
 
 
-describe('DELETE /api/persons/:id/faces/:faceId', () => {
-    it('removes the face from the person and marks it excluded', async () => {
-        const {userId} = await createUser({});
-        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
-        const {personId, personUuid, faceUuids} = await createPerson({userId, itemId, detScores: [0.9, 0.8]});
-
-        const app = await buildApp();
-        const token = app.jwt.sign({id: userId});
-        const resp = await app.inject({
-            method: 'DELETE',
-            url: `/api/persons/${personUuid}/faces/${faceUuids[0]}`,
-            cookies: { token }
-        });
-
-        expect(resp.statusCode).toBe(204);
-
-        const [removedFace] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuids[0]));
-        expect(removedFace.personId).toBeNull();
-        expect(removedFace.excluded).toBe(true);
-
-        const [otherFace] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuids[1]));
-        expect(otherFace.personId).toBe(personId);
-        expect(otherFace.excluded).toBe(false);
-    });
-
-    it('does not remove a face that belongs to a different person', async () => {
-        const {userId} = await createUser({});
-        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
-        const {personId: personIdA, personUuid: personUuidA, faceUuids: faceUuidsA} = await createPerson({userId, itemId, detScores: [0.9, 0.8], name: 'personA'});
-        const {personId: personIdB, faceUuids: faceUuidsB} = await createPerson({userId, itemId, detScores: [0.9, 0.8], name: 'personB'});
-
-        const app = await buildApp();
-        const token = app.jwt.sign({id: userId});
-        const resp = await app.inject({
-            method: 'DELETE',
-            url: `/api/persons/${personUuidA}/faces/${faceUuidsB[0]}`,
-            cookies: { token }
-        });
-
-        expect(resp.statusCode).toBe(404);
-
-        const [faceA] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuidsA[0]));
-        expect(faceA.personId).toBe(personIdA);
-        expect(faceA.excluded).toBe(false);
-
-        const [faceB] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuidsB[0]));
-        expect(faceB.personId).toBe(personIdB);
-        expect(faceB.excluded).toBe(false);
-    });
-
-    it('does not remove a face of a person that belongs to a different user', async () => {
-        const {userId} = await createUser({name: 'user'});
-        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
-        const {personId, faceUuids} = await createPerson({userId, itemId, detScores: [0.9, 0.8], name: 'userPerson'});
-
-        const {userId: otherUserId} = await createUser({name: 'otherUser'});
-        const {itemId: otherUserItemId} = await createItem({userId: otherUserId, fileName: 'otherUserPhoto'});
-        const {personId: otherUserPersonId, personUuid: otherUserPersonUuid, faceUuids: otherUserFaceUuids} = await createPerson({userId: otherUserId, itemId: otherUserItemId, detScores: [0.9, 0.8], name: 'otherUserPerson'});
-
-        const app = await buildApp();
-        const token = app.jwt.sign({id: userId});
-        const resp = await app.inject({
-            method: 'DELETE',
-            url: `/api/persons/${otherUserPersonUuid}/faces/${otherUserFaceUuids[0]}`,
-            cookies: { token }
-        });
-
-        expect(resp.statusCode).toBe(404);
-
-        const [userFace] = await db.select().from(faces).where(eq(faces.faceUuid, faceUuids[0]));
-        expect(userFace.personId).toBe(personId);
-        expect(userFace.excluded).toBe(false);
-
-        const [otherUserFace] = await db.select().from(faces).where(eq(faces.faceUuid, otherUserFaceUuids[0]));
-        expect(otherUserFace.personId).toBe(otherUserPersonId);
-        expect(otherUserFace.excluded).toBe(false);
-    });
-
-
-    it('returns 404 for an invalid face uuid', async () => {
-        const {userId} = await createUser({});
-        const {itemId} = await createItem({userId, fileName: 'userPhoto'});
-        const {personUuid} = await createPerson({userId, itemId, detScores: [0.9, 0.8]});
-
-        const app = await buildApp();
-        const token = app.jwt.sign({id: userId});
-        const resp = await app.inject({
-            method: 'DELETE',
-            url: `/api/persons/${personUuid}/faces/abc123`,
-            cookies: { token }
-        });
-
-        expect(resp.statusCode).toBe(404);
-    });
-
-});
-
-
 describe('POST /api/persons/:id/merge', () => {
     it('merges source into target', async () => {
         const {userId} = await createUser({});
@@ -623,5 +525,136 @@ describe('POST /api/persons/:id/merge', () => {
         });
 
         expect(resp.statusCode).toBe(400);
+    });
+});
+
+describe('POST /api/persons/:id/items/:itemId/split', () => {
+    it('moves the faces of the person in that item to a new unnamed person', async () => {
+        const {userId} = await createUser({});
+        const {itemId, itemUuid} = await createItem({userId, fileName: 'userPhoto1'});
+        const {itemId: itemId2} = await createItem({userId, fileName: 'userPhoto2'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9, 0.8]});
+        const {faceUuid: otherItemFaceUuid} = await addFace({itemId: itemId2, personId: mario.personId});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/items/${itemUuid}/split`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        const jsonResp = resp.json();
+        expect(jsonResp.data.name).toBeNull();
+        expect(jsonResp.data.id).not.toBe(mario.personUuid);
+
+        const [newPerson] = await db.select().from(persons).where(eq(persons.personUuid, jsonResp.data.id));
+        expect(newPerson.userId).toBe(userId);
+        expect(newPerson.name).toBeNull();
+
+        const splitFaces = await db.select().from(faces).where(eq(faces.itemId, itemId));
+        expect(splitFaces.map((f) => f.faceUuid).sort()).toEqual([...mario.faceUuids].sort());
+        for (const face of splitFaces) {
+            expect(face.personId).toBe(newPerson.id);
+            expect(face.excluded).toBe(true);
+        }
+
+        const [otherItemFace] = await db.select().from(faces).where(eq(faces.faceUuid, otherItemFaceUuid));
+        expect(otherItemFace.personId).toBe(mario.personId);
+        expect(otherItemFace.excluded).toBe(false);
+    });
+
+    it('returns 400 when the item is the only one of the person', async () => {
+        const {userId} = await createUser({});
+        const {itemId, itemUuid} = await createItem({userId, fileName: 'userPhoto'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9, 0.8]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/items/${itemUuid}/split`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(400);
+
+        const allPersons = await db.select().from(persons);
+        expect(allPersons).toHaveLength(1);
+
+        const marioFaces = await db.select().from(faces).where(eq(faces.personId, mario.personId));
+        expect(marioFaces).toHaveLength(2);
+        for (const face of marioFaces) {
+            expect(face.excluded).toBe(false);
+        };
+    });
+
+    it('returns 404 when the item has no faces of the person', async () => {
+        const {userId} = await createUser({});
+        const {itemId} = await createItem({userId, fileName: 'userPhoto1'});
+        const {itemId: itemId2, itemUuid: itemUuid2} = await createItem({userId, fileName: 'userPhoto2'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+        await createPerson({userId, itemId: itemId2, name: 'Luigi', detScores: [0.9]});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/items/${itemUuid2}/split`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(404);
+
+        const allPersons = await db.select().from(persons);
+        expect(allPersons).toHaveLength(2);
+    });
+
+    it('returns 404 for a person of another user', async () => {
+        const {userId} = await createUser({name: 'user'});
+        const {userId: otherUserId} = await createUser({name: 'otherUser'});
+
+        const {itemId: otherItemId, itemUuid: otherItemUuid} = await createItem({userId: otherUserId, fileName: 'otherUserPhoto1'});
+        const {itemId: otherItemId2} = await createItem({userId: otherUserId, fileName: 'otherUserPhoto2'});
+        
+        const mario = await createPerson({userId: otherUserId, itemId: otherItemId, name: 'Mario', detScores: [0.9]});
+        await addFace({itemId: otherItemId2, personId: mario.personId});
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/items/${otherItemUuid}/split`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(404);
+
+        const marioFaces = await db.select().from(faces).where(eq(faces.personId, mario.personId));
+        expect(marioFaces).toHaveLength(2);
+    });
+
+    it('returns 404 when the item is in the trash', async () => {
+        const {userId} = await createUser({});
+        const {itemId, itemUuid} = await createItem({userId, fileName: 'userPhoto1'});
+        const {itemId: itemId2} = await createItem({userId, fileName: 'userPhoto2'});
+        const mario = await createPerson({userId, itemId, name: 'Mario', detScores: [0.9]});
+        await addFace({itemId: itemId2, personId: mario.personId});
+
+        await db.update(items).set({deletedAt: new Date()}).where(eq(items.id, itemId));
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'POST',
+            url: `/api/persons/${mario.personUuid}/items/${itemUuid}/split`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(404);
+
+        const marioFaces = await db.select().from(faces).where(eq(faces.personId, mario.personId));
+        expect(marioFaces).toHaveLength(2);
     });
 });
