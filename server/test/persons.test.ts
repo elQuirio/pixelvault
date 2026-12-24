@@ -419,6 +419,36 @@ describe('GET /api/persons/:id/items', () => {
         expect(item2?.thumbnail).toBe(`/items/${itemUuid2}/thumbnail?frameId=${item2FaceUuid}`);
     });
 
+    it('returns the frame time of the best face as matchTime', async () => {
+        const {userId} = await createUser({});
+        const {itemId: videoId, itemUuid: videoUuid} = await createItem({userId, fileName: 'userVideo'});
+        const {itemId: photoId, itemUuid: photoUuid} = await createItem({userId, fileName: 'userPhoto'});
+        await db.update(items).set({itemType: 'video', ext: 'mp4'}).where(eq(items.id, videoId));
+
+        const mario = await createPerson({userId, itemId: videoId, name: 'Mario', detScores: [0.8, 0.95]});
+        await addFace({itemId: photoId, personId: mario.personId});
+
+        await db.update(faces).set({frameTime: 5}).where(eq(faces.faceUuid, mario.faceUuids[0]));
+        await db.update(faces).set({frameTime: 42}).where(eq(faces.faceUuid, mario.faceUuids[1]));
+
+        const app = await buildApp();
+        const token = app.jwt.sign({id: userId});
+        const resp = await app.inject({
+            method: 'GET',
+            url: `/api/persons/${mario.personUuid}/items`,
+            cookies: { token }
+        });
+
+        expect(resp.statusCode).toBe(200);
+        const respItems: {id: string, matchTime: number | null}[] = resp.json().data.items;
+        expect(respItems).toHaveLength(2);
+
+        const video = respItems.find((i) => i.id === videoUuid);
+        const photo = respItems.find((i) => i.id === photoUuid);
+        expect(video?.matchTime).toBe(42);
+        expect(photo?.matchTime).toBeNull();
+    });
+
     it('does not return items in the trash', async () => {
         const {userId} = await createUser({});
         const {itemId} = await createItem({userId, fileName: 'userItem'});

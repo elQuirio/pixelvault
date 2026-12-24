@@ -70,18 +70,26 @@ export const personsRoutes: FastifyPluginCallback = (app, _opts, done) => {
                         .where(and(isNull(items.deletedAt), eq(items.userId, userId), eq(faces.personId, person.personId)))
                         .orderBy(desc(items.createdAt));
 
-        const itemFaces = await db.selectDistinctOn([faces.itemId], {itemId: items.id, itemUuid: items.fileUuid, faceUuid: faces.faceUuid})
+        const itemFaces = await db.selectDistinctOn([faces.itemId], {itemId: items.id, itemUuid: items.fileUuid, faceUuid: faces.faceUuid, matchTime: faces.frameTime})
                             .from(faces)
                             .innerJoin(items, eq(items.id, faces.itemId))
                             .where(and(eq(items.userId, userId), isNull(items.deletedAt), eq(faces.personId, person.personId)))
                             .orderBy(faces.itemId, desc(faces.detScore));
 
-        const itemFacesMap = new Map<number, string>();
+        const itemFacesMap = new Map<number, {thumbnail: string, matchTime: number | null}>();
         for (const itemFace of itemFaces) {
-            itemFacesMap.set(itemFace.itemId, `/items/${itemFace.itemUuid}/thumbnail?frameId=${itemFace.faceUuid}`);
+            itemFacesMap.set(itemFace.itemId, {
+                thumbnail: `/items/${itemFace.itemUuid}/thumbnail?frameId=${itemFace.faceUuid}`,
+                matchTime: itemFace.matchTime,
+            });
         }
 
-        return reply.send({data: { items: rows.map((r) => ({...toItemDto(r), thumbnail: itemFacesMap.get(r.id)})) }});
+        const response = rows.map((r) => {
+            const face = itemFacesMap.get(r.id);
+            return {...toItemDto(r), thumbnail: face?.thumbnail, matchTime: face?.matchTime ?? null}
+        })
+
+        return reply.send({ data: {items: response}});
     });
 
     app.post('/persons/:id/merge', {preHandler: [app.authenticate]}, async (req, reply) => {
