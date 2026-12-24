@@ -32,3 +32,19 @@ export async function getPersonItems({personId}: {personId: string}) {
 
     return data.items;
 }
+
+export async function renamePerson({personId, name}: {personId: string, name: string}) {
+
+    const res = await fetch(`${API_BASE}/persons/${personId}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({name}),
+    });
+
+    await throwIfNotOk(res, 'Error updating person name');
+
+    const {data} = await res.json() as {data: { id: string, name: string }};
+
+    return data;
+}
