@@ -1,4 +1,4 @@
-import { Trash2, Image, Folder, StickyNotes, HardDrive, type LucideIcon } from "lucide-react";
+import { Trash2, Image, Folder, StickyNotes, HardDrive, ScanFace, type LucideIcon } from "lucide-react";
 import type { ViewType } from "../components/Layout/Layout";
 
 export const navItems : {view: ViewType, label: string, icon: LucideIcon}[] = [
@@ -6,5 +6,6 @@ export const navItems : {view: ViewType, label: string, icon: LucideIcon}[] = [
   { view: 'drive', label: 'Drive', icon: Folder },
   { view: 'storage', label: 'Storage', icon: HardDrive },
   { view: 'duplicates', label: 'Duplicates', icon: StickyNotes },
+  { view: 'faces', label: 'Faces', icon: ScanFace },
   { view: 'trash', label: 'Bin', icon: Trash2 },
 ];

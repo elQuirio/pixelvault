@@ -95,3 +95,10 @@ export type Tag = {
   tagName: string,
   itemCount?: number,
 }
+
+export type Person = {
+  id: string;
+  name: string | null;
+  itemCount: number;
+  thumbnail: string;
+};
