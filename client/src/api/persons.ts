@@ -48,3 +48,20 @@ export async function renamePerson({personId, name}: {personId: string, name: st
 
     return data;
 }
+
+
+export async function setPersonHidden({personId, hidden}: {personId: string, hidden: boolean}) {
+
+    const res = await fetch(`${API_BASE}/persons/${personId}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({hidden}),
+    });
+
+    await throwIfNotOk(res, 'Error updating person visibility');
+
+    const {data} = await res.json() as {data: { id: string, name: string | null, hidden: boolean }};
+
+    return data;
+}

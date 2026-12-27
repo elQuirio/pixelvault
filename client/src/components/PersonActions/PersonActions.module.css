@@ -1,4 +1,3 @@
-
 .actionBtnWrapper {
   position: absolute;
   z-index: 10;
@@ -29,7 +28,6 @@
   margin-top: 2px;
 }
 
-
 .actionMenuWrapper {
   display: flex;
   flex-direction: column;
@@ -42,5 +40,15 @@
 }
 
 .buttonLabel {
-  padding: 0 2px;;
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.menuButton {
+  display: flex;
+  gap: 1px;
+  flex-direction: row;
+  align-items: center;
+  padding: 4px;
+  margin-top: 2px;
 }

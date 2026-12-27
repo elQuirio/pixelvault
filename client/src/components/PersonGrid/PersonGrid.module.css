@@ -30,32 +30,7 @@
   position: relative;
 }
 
-.durationBadge {
-  position: absolute;
-  left: 4px;
-  bottom: 8px;
-  padding: 1px 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.6);
-  border-radius: 4px;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.selectionCheckbox {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 20px;
-  height: 20px;
-  border-width: 1px;
-  z-index: 10;
-}
-
-
-.itemName {
+.personName {
   max-width: 150px;
   height: 15px;
   white-space: nowrap;
@@ -79,7 +54,7 @@
   text-overflow: ellipsis;
 }
 
-.emptyFolder, .emptyType{
+.emptyList {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -88,28 +63,6 @@
   padding: 80px 24px;
   color: var(--muted);
   text-align: center;
-}
-
-.embeddingStatusBadge {
-  position: absolute;
-  right: 4px;
-  top: 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.6);
-  border-radius: 4px;
-  z-index: 2;
-}
-
-.embeddingStatusFailed {
-  color: #fbbf24;
-}
-
-.embeddingStatusSpinner {
-  animation: spin 1.2s linear infinite;
 }
 
 @keyframes spin {

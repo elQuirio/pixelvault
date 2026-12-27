@@ -7,7 +7,7 @@ import { usePersons } from "../../hooks/usePersons.ts";
 import { PersonGrid } from '../PersonGrid/PersonGrid.tsx';
 import type { Person } from '../../types/types.ts'
 import { PersonItems } from "../PersonItems/PersonItems.tsx";
-import { renamePerson } from '../../api/persons.ts';
+import { renamePerson, setPersonHidden } from '../../api/persons.ts';
 import { useToast } from '../../context/useToast';
 import { InputModal } from '../InputModal/InputModal.tsx';
 
@@ -49,6 +49,21 @@ export function Faces() {
         }
     }
 
+    function handleOnBack() {
+        setSelectedPerson(null);
+        reloadAll();
+    }
+
+    async function handleToggleHidden(p: Person, isHidden: boolean) {
+        try {
+            await setPersonHidden({personId: p.id, hidden: !isHidden});
+            reloadAll();
+        } catch (err) {
+            console.error(err);
+            showToast((err as Error).message, 'error');
+        }
+    }
+
     return  <div>
                 {
                 //Faces stats ? <FacesStats stats={details}/>
@@ -58,7 +73,7 @@ export function Faces() {
                     <button className={`${styles.tab} ${tab === 'unnamed' ? styles.active : ''}`} onClick={() => changeTab('unnamed')}>Unnamed<div>{unnamed.length}</div></button>
                     <button className={`${styles.tab} ${tab === 'hidden' ? styles.active : ''}`} onClick={() => changeTab('hidden')}>Hidden<div>{(hidden.persons ?? []).length}</div></button>
                 </div>)}
-                {(visible.loading || hidden.loading) ? <p>Loading...</p> : selectedPerson ? <PersonItems person={selectedPerson} onBack={() => setSelectedPerson(null)} onRename={setRenaming}/> : <PersonGrid persons={personGridList} onSelect={setSelectedPerson} onRename={setRenaming}/>}
+                {(visible.loading || hidden.loading) ? <p>Loading...</p> : selectedPerson ? <PersonItems person={selectedPerson} onBack={handleOnBack} onRename={setRenaming}/> : <PersonGrid persons={personGridList} onSelect={setSelectedPerson} onRename={setRenaming} onToggleHidden={handleToggleHidden} isHidden={tab === 'hidden'}/>}
                 {renaming && <InputModal initialValue={renaming.name ?? ''} mode="rename" confirmBtnLabel="Save" onConfirm={handleConfirmRename} onClose={() => setRenaming(null)} />}
             </div>
 }
