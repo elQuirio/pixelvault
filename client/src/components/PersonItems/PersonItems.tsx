@@ -60,7 +60,7 @@ export function PersonItems({ person, onBack, onRename }: PersonItemsProps) {
                     <button onClick={onBack}><ArrowLeft size={16} /></button>
                     <div className={styles.nameWrapper}>
                         <div>{person.name ?? 'No name'}</div>
-                        <SquarePen size={20} onClick={() => onRename(person)}/>
+                        <button onClick={() => onRename(person)}><SquarePen size={20}/></button>
                     </div>
                 </div>
                 {(modal?.mode === 'confirm') && <ConfirmModal mode={modal.action} itemCount={modal.count} onConfirm={() => handleDeleteConfirm(modal.ids)} onClose={() => setModal(null)} />}

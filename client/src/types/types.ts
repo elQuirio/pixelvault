@@ -102,3 +102,10 @@ export type Person = {
   itemCount: number;
   thumbnail: string;
 };
+
+export type PersonSuggestion = { 
+  id: string;
+  name: string;
+  hidden: boolean;
+  thumbnail?: string;
+}

@@ -1,6 +1,6 @@
 import { API_BASE } from "../config/api";
 import { throwIfNotOk } from "./apiHelpers";
-import type { Item, Person } from "../types/types";
+import type { Item, Person, PersonSuggestion } from "../types/types";
 
 export async function getPersons(options: {hidden?: boolean} = {}) {
     const params = new URLSearchParams();
@@ -77,6 +77,37 @@ export async function splitPersonItem({personId, itemId}: {personId: string, ite
     await throwIfNotOk(res, 'Error splitting person item');
 
     const {data} = await res.json() as {data: {id: string, name: null }};
+
+    return data;
+}
+
+export async function getPersonNames() {
+
+    const res = await fetch(`${API_BASE}/persons/names`, {
+        method: "GET",
+        credentials: "include",
+    });
+
+    await throwIfNotOk(res, 'Error getting person names');
+
+    const {data} = await res.json() as {data: {persons: PersonSuggestion[] }};
+
+    return data.persons;
+}
+
+
+export async function mergePersonNames({sourceId, targetId}: {sourceId: string, targetId: string}) {
+
+    const res = await fetch(`${API_BASE}/persons/${sourceId}/merge`, {
+        method: "POST",
+        credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({targetId}),
+    });
+
+    await throwIfNotOk(res, 'Error merging person names');
+
+    const {data} = await res.json() as {data: {id: string, name: string | null }};
 
     return data;
 }
