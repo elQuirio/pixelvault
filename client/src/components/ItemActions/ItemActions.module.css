@@ -20,16 +20,8 @@
   display: block;
 }
 
-.renameButton {
-  display: flex;
-  gap: 1px;
-  flex-direction: row;
-  align-items: center;
-  padding: 4px;
-  margin-top: 2px;
-}
-
-.moveButton {
+.actionButton {
+  white-space: nowrap;
   display: flex;
   gap: 1px;
   flex-direction: row;
@@ -51,13 +43,4 @@
 
 .buttonLabel {
   padding: 0 2px;
-}
-
-.deleteButton {
-  display: flex;
-  gap: 1px;
-  flex-direction: row;
-  align-items: center;
-  padding: 4px;
-  margin-top: 2px;
 }

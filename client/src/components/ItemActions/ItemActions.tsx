@@ -1,5 +1,5 @@
 
-import { FolderPen, Move, CircleEllipsis, Trash } from "lucide-react";
+import { FolderPen, Move, CircleEllipsis, Trash, UserRoundX } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import type { Item } from "../../types/types.ts";
 import styles from './ItemActions.module.css';
@@ -10,10 +10,10 @@ type ItemActionsProps = {
     onRename?: ({id, name}: {id: string, name: string}) => void;
     onMove?: (ids: string[]) => void;
     onDelete?: (ids: string[]) => void;
-
+    onSplitPersonItem?: (itemId: string) => void;
 }
 
-export function ItemActions({item, onRename, onMove, onDelete}: ItemActionsProps) {
+export function ItemActions({item, onRename, onMove, onDelete, onSplitPersonItem}: ItemActionsProps) {
     const [isOpen, setIsOpen] = useState(false);
     const wrapperRef = useRef<HTMLDivElement>(null);
     let body : ReactNode;
@@ -61,11 +61,17 @@ export function ItemActions({item, onRename, onMove, onDelete}: ItemActionsProps
         setIsOpen(false);
     }
 
-    if (onRename || onMove || onDelete) {
+    const handleSplitPerson = () => {
+        onSplitPersonItem?.(item.id);
+        setIsOpen(false);
+    }
+
+    if (onRename || onMove || onDelete || onSplitPersonItem) {
         body = (<div className={styles.actionMenuWrapper}>
-                    {onRename && <button className={styles.renameButton} onClick={handleRename}><FolderPen size={14}/><div className={styles.buttonLabel}>Rename</div></button>}
-                    {onMove && <button className={styles.moveButton} onClick={handleMove}><Move size={14}/><div className={styles.buttonLabel}>Move</div></button>}
-                    {onDelete && <button className={styles.deleteButton} onClick={handleDelete}><Trash size={14}/><div className={styles.buttonLabel}>Delete</div></button>}
+                    {onRename && <button className={styles.actionButton} onClick={handleRename}><FolderPen size={14}/><div className={styles.buttonLabel}>Rename</div></button>}
+                    {onMove && <button className={styles.actionButton} onClick={handleMove}><Move size={14}/><div className={styles.buttonLabel}>Move</div></button>}
+                    {onDelete && <button className={styles.actionButton} onClick={handleDelete}><Trash size={14}/><div className={styles.buttonLabel}>Delete</div></button>}
+                    {onSplitPersonItem && <button className={styles.actionButton} onClick={handleSplitPerson}><UserRoundX size={14}/><div className={styles.buttonLabel}>Wrong person</div></button>}
                 </div>)
     } else {
         body = null;

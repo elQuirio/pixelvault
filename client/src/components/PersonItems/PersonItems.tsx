@@ -6,6 +6,7 @@ import { ArrowLeft, SquarePen } from "lucide-react";
 import { deleteItemsBulk, getItemCount } from '../../api/items.ts';
 import { useToast } from "../../context/useToast.tsx";
 import { ConfirmModal } from "../ConfirmModal/ConfirmModal.tsx";
+import { splitPersonItem } from "../../api/persons.ts";
 import styles from './PersonItems.module.css';
 
 type PersonItemsProps = {
@@ -44,6 +45,16 @@ export function PersonItems({ person, onBack, onRename }: PersonItemsProps) {
         }
     }
 
+    async function handleSplitPersonItem(itemId: string) {
+        try {
+            await splitPersonItem({personId: person.id, itemId});
+            reload();
+        } catch (err) {
+            console.error(err);
+            showToast((err as Error).message, 'error');
+        }
+    }
+
     return  <div>
                 <div>
                     <button onClick={onBack}><ArrowLeft size={16} /></button>
@@ -53,6 +64,6 @@ export function PersonItems({ person, onBack, onRename }: PersonItemsProps) {
                     </div>
                 </div>
                 {(modal?.mode === 'confirm') && <ConfirmModal mode={modal.action} itemCount={modal.count} onConfirm={() => handleDeleteConfirm(modal.ids)} onClose={() => setModal(null)} />}
-                <ItemGrid items={shown} isLoading={loading} itemType={itemType} setItemType={setItemType} typeOptions={['image', 'video']} onDelete={handleDeleteClick} onDeleteBulk={handleDeleteClick} />
+                <ItemGrid items={shown} isLoading={loading} itemType={itemType} setItemType={setItemType} typeOptions={['image', 'video']} onDelete={handleDeleteClick} onDeleteBulk={handleDeleteClick} onSplitPersonItem={(items?.length ?? 0) > 1 ? handleSplitPersonItem : undefined}/>
             </div>;
 }

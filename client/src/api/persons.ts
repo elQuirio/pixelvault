@@ -65,3 +65,18 @@ export async function setPersonHidden({personId, hidden}: {personId: string, hid
 
     return data;
 }
+
+
+export async function splitPersonItem({personId, itemId}: {personId: string, itemId: string}) {
+
+    const res = await fetch(`${API_BASE}/persons/${personId}/items/${itemId}/split`, {
+        method: "POST",
+        credentials: "include",
+    });
+
+    await throwIfNotOk(res, 'Error splitting person item');
+
+    const {data} = await res.json() as {data: {id: string, name: null }};
+
+    return data;
+}
