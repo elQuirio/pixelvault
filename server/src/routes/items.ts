@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { db } from "../db.js";
-import { items, itemTags, tags, videoFrames } from "../schema.js";
+import { items, itemTags, tags, videoFrames, faces } from "../schema.js";
 import { eq, asc, desc, and, isNull, isNotNull, inArray, notExists, count, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import exifr from 'exifr';
@@ -237,7 +237,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         
         const [savedItem] = await db
             .insert(items)
-            .values({ fileUuid, ext, originalName, parentId, visibleName: originalName, size, userId, metadata, itemType, itemHash, itemVector: vector, embeddingStatus: itemType === 'video' ? 'pending' : null }).returning();
+            .values({ fileUuid, ext, originalName, parentId, visibleName: originalName, size, userId, metadata, itemType, itemHash, itemVector: vector, embeddingStatus: itemType === 'video' ? 'pending' : null, faceStatus: ['image', 'video'].includes(itemType) ? 'pending' : null }).returning();
 
         saved.push(toItemDto(savedItem));
 
@@ -251,8 +251,8 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         }
     }
     
-    if (saved.some((s) => s.itemType === 'video')) {
-        await db.execute(sql`NOTIFY video_pending`)
+    if (saved.some((s) => ['video','image'].includes(s.itemType))) {
+        await db.execute(sql`NOTIFY work_pending`)
     }
 
     return { data: {uploaded: saved, skipped }};
@@ -260,7 +260,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
 
     app.delete("/items", {preHandler: [app.authenticate]}, async (req, reply) => {
-    const { ids } = req.body as { ids: string[] };
+    const { ids } = (req.body ?? {}) as { ids: string[] };
     const userId = req.user.id;
     const idsToDelete : number[] = [];
 
@@ -288,7 +288,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     // restore bulk
     app.post('/items/restore', {preHandler: [app.authenticate]}, async (req, reply)=> {
-    const { ids } = req.body as { ids: string[] };
+    const { ids } = (req.body ?? {}) as { ids: string[] };
     const userId = req.user.id;
 
     if (!ids || ids.length === 0) {
@@ -327,7 +327,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     // permanent bulk
     app.delete('/items/permanent', {preHandler: [app.authenticate]}, async (req, reply) => {
-    const { ids } = req.body as { ids: string[] };
+    const { ids } = (req.body ?? {}) as { ids: string[] };
     const userId = req.user.id;
     const itemsToDelete: number[] = [];
 
@@ -344,7 +344,15 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         itemsToDelete.push(...childrenItem);
     }
 
-    const deletedFrames = await db.select({frameUuid: videoFrames.frameUuid, itemUuid: items.fileUuid}).from(videoFrames).innerJoin(items, eq(items.id, videoFrames.itemId)).where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId)));
+    const deletedFrames = await db.select({frameUuid: videoFrames.frameUuid, itemUuid: items.fileUuid})
+                                .from(videoFrames)
+                                .innerJoin(items, eq(items.id, videoFrames.itemId))
+                                .where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId)));
+
+    const deletedFaces = await db.select({faceUuid: faces.faceUuid, itemUuid: items.fileUuid})
+                                .from(faces)
+                                .innerJoin(items, eq(items.id, faces.itemId))
+                                .where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId)));
 
     const deletedItems = await db.delete(items).where(and(inArray(items.id, itemsToDelete), eq(items.userId, userId))).returning({uuid: items.fileUuid, ext: items.ext});
     for (const delItem of deletedItems) {
@@ -356,6 +364,10 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
         await safeUnlink(join(THUMBNAIL_DIR, `${frame.itemUuid}_${frame.frameUuid}.webp`));
     }
 
+    for (const face of deletedFaces) {
+        await safeUnlink(join(THUMBNAIL_DIR, `${face.itemUuid}_${face.faceUuid}.webp`));
+    }
+
     await db.delete(tags).where(and(eq(tags.userId, userId), notExists(db.select().from(itemTags).where(and(eq(itemTags.tagId, tags.id))))));
 
     return reply.code(204).send();
@@ -363,7 +375,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
 
     app.post('/items', {preHandler: [app.authenticate]}, async (req, reply) => {
-    const { visibleName, parentId: parentIdString } = req.body as { visibleName: string, parentId?: string};
+    const { visibleName, parentId: parentIdString } = (req.body ?? {}) as { visibleName: string, parentId?: string};
     const userId = req.user.id;
     let parentFolder;
 
@@ -388,10 +400,10 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     app.patch('/items', {preHandler: [app.authenticate]}, async (req, reply) => {
 
-    const { ids, parentId: parentUUID } = req.body as {ids: string[], parentId: string};
+    const { ids, parentId: parentUUID } = (req.body ?? {}) as {ids: string[], parentId: string};
     const userId = req.user.id;
 
-    if(!parentUUID || ids.length === 0) {
+    if(!parentUUID || !Array.isArray(ids) || ids.length === 0) {
         return reply.code(400).send({message: 'Missing mandatory data'});
     }
 
@@ -440,7 +452,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     app.patch('/items/:id', {preHandler: [app.authenticate]}, async (req, reply) => {
     const { id } = req.params as {id: string};
-    const { visibleName: newVisibleName, parentId: parentUUID } = req.body as {visibleName?: string, parentId?: string};
+    const { visibleName: newVisibleName, parentId: parentUUID } = (req.body ?? {}) as {visibleName?: string, parentId?: string};
     const userId = req.user.id;
 
     if((!newVisibleName) && (!parentUUID)) {
@@ -498,7 +510,7 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
 
     app.post('/items/count', {preHandler: [app.authenticate]}, async (req, reply) => {
     const userId = req.user.id;
-    const {mode, roots} = req.body as {mode: 'soft'|'permanent'|'restore', roots: string[]};
+    const {mode, roots} = (req.body ?? {}) as {mode: 'soft'|'permanent'|'restore', roots: string[]};
 
     if (!Array.isArray(roots) || roots.length === 0) {
         return reply.code(400).send({message: 'Missing mandatory data'});

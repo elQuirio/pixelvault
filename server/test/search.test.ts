@@ -152,6 +152,7 @@ describe('GET /api/search with videos', () => {
         expect(parsedResp.data.items).toHaveLength(1);
         expect(parsedResp.data.items[0].id).toEqual(itemUuid);
         expect(parsedResp.data.items[0].matchTime).toEqual(12.5);
+        expect(parsedResp.data.items[0].thumbnail).toContain('?frameId=');
     });
 
     it('ranks photos and videos together by distance', async () => {

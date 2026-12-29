@@ -21,3 +21,11 @@ export type DuplicateItem = {
 
 
 export const EMBEDDING_STATUS = ['pending', 'done', 'failed'] as const;
+
+
+export type Face = {
+    bbox: number[],
+    kps: number[],
+    detScore: number,
+    embedding: number[],
+}

@@ -5,11 +5,12 @@ import ffprobeStatic from 'ffprobe-static';
 import ffmpegStatic from 'ffmpeg-static';
 import sharp from "sharp";
 import { db } from "./db.js";
-import { items } from "./schema.js";
-import { eq, and, isNull, getTableColumns } from "drizzle-orm";
+import { items, faces } from "./schema.js";
+import { eq, and, isNull, getTableColumns, isNotNull, desc } from "drizzle-orm";
 import { pipeline } from "node:stream/promises";
 import { createHash } from "node:crypto"
 import { createReadStream } from "node:fs";
+import type { Face } from "./types/types.js";
 
 
 ffmpeg.setFfprobePath(ffprobeStatic.path);
@@ -63,7 +64,7 @@ export async function generateVideoThumbnail(filepath: string, fileUuid: string,
   await safeUnlink(tempFrame);
 }
 
-export async function extractFrames({videoPath, outDir}: {videoPath: string, outDir: string}): Promise<{ path: string, time: number }[]> {
+export async function extractFrames({videoPath, outDir, width=384}: {videoPath: string, outDir: string, width?: number}): Promise<{ path: string, time: number }[]> {
 
   const times: number[] = [];
   await new Promise<void>((resolve, reject) => {
@@ -78,7 +79,7 @@ export async function extractFrames({videoPath, outDir}: {videoPath: string, out
       const match = line.match(/pts_time:([\d.]+)/);
       if (match) times.push(Number(match[1]));
     })
-    .videoFilters("select='isnan(prev_selected_t) + gte(t-prev_selected_t,10) + gt(scene,0.3)',showinfo,scale=384:-2")
+    .videoFilters(`select='isnan(prev_selected_t) + gte(t-prev_selected_t,10) + gt(scene,0.3)',showinfo,scale='min(${width},iw)':-2`)
     .outputOptions(['-fps_mode vfr', '-q:v 3'])
     .output(join(outDir, 'f_%05d.jpg'))
     .run();
@@ -228,5 +229,46 @@ export async function getBatchEmbedding({paths} : {paths: string[]}): Promise<nu
     return null;
   }
 }
+
+
+
+export async function getFacesEmbedding({paths} : {paths: string[]}): Promise<Face[][] | null> {
+  try {
+      const resp = await fetch(`${process.env.ML_URL}/embed/faces`, {
+        method: 'POST',
+        headers: {"Content-Type": 'application/json'},
+        body: JSON.stringify({paths}),
+        signal: AbortSignal.timeout(600000),
+      });
+    
+    if (!resp.ok) throw new Error(`ML service responded ${resp.status}`);
+
+    const respJson = await resp.json() as { "faces": Face[][] };
+    return respJson.faces;
+
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
+
+export async function getPersonThumbnails({userId}: {userId: number}): Promise<Map<number, string>> {
+
+  const personThumbnail = await db.selectDistinctOn([faces.personId], {personId: faces.personId, fileUuid: items.fileUuid, faceUuid: faces.faceUuid})
+                                .from(faces)
+                                .innerJoin(items, eq(items.id, faces.itemId))
+                                .where(and(eq(items.userId, userId), isNull(items.deletedAt), isNotNull(faces.personId)))
+                                .orderBy(faces.personId, desc(faces.detScore));
+    
+  const thumbnailMap = new Map<number, string>();
+
+  for (const person of personThumbnail) {
+    if (person.personId) thumbnailMap.set(person.personId, `/items/${person.fileUuid}/thumbnail?frameId=${person.faceUuid}`);
+  }
+
+  return thumbnailMap;
+}
+
 
 export const { itemVector: _ , ...itemColumns} = getTableColumns(items);

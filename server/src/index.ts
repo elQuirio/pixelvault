@@ -14,6 +14,8 @@ import { storageRoutes } from "./routes/storage.js";
 import { itemsRoutes } from "./routes/items.js";
 import { itemTagsRoutes } from './routes/itemsTags.js';
 import { tagsRoutes } from "./routes/tags.js";
+import { personsRoutes } from "./routes/persons.js";
+import { facesRoutes } from "./routes/faces.js";
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -44,7 +46,7 @@ export async function buildApp() {
   await mkdir(THUMBNAIL_DIR, { recursive: true });
 
 
-  await app.register(cors, { origin: ["http://localhost:5173", "http://192.168.1.151:5173"], methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], credentials: true });
+  await app.register(cors, { origin: ["http://localhost:5173", "http://192.168.73.151:5173"], methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], credentials: true });
 
   await app.register(multipart, {
     limits: {
@@ -88,6 +90,8 @@ export async function buildApp() {
     await api.register(searchRoutes);
     await api.register(authRoutes);
     await api.register(storageRoutes);
+    await api.register(personsRoutes);
+    await api.register(facesRoutes);
   }, { prefix: '/api' });
 
   return app;

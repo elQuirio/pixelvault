@@ -30,9 +30,10 @@ type ItemGridProps = {
   onRename?: (item: { id: string, name: string }) => void;
   onMoveBulk?: (ids: string[]) => void;
   trackViews?: boolean;
+  onSplitPersonItem?: (itemId: string) => void;
 };
 
-export function ItemGrid({ items, isLoading, onDelete, onDeleteBulk, sortBy, setSortBy, query, itemType, setItemType, typeOptions, onRestore, onRestoreBulk, onFolderOpen, onRename, onMoveBulk, onCreateFolder, trackViews }: ItemGridProps) {
+export function ItemGrid({ items, isLoading, onDelete, onDeleteBulk, sortBy, setSortBy, query, itemType, setItemType, typeOptions, onRestore, onRestoreBulk, onFolderOpen, onRename, onMoveBulk, onCreateFolder, trackViews, onSplitPersonItem }: ItemGridProps) {
   const {isSelectMode, toggleSelectMode, selectedIds, toggleSelection, toggleSelectAll} = useSelection();
 
   const mediaItems = items.filter((f) => f.itemType !== "folder");
@@ -98,7 +99,7 @@ export function ItemGrid({ items, isLoading, onDelete, onDeleteBulk, sortBy, set
               ) : (
                 <TypeIcon itemType={u.itemType} onClick={() => handleClick(u)} itemCount={u.childCount}/>
               )}
-              {!isSelectMode && <ItemActions item={u} onRename={onRename} onMove={onMoveBulk} onDelete={onDelete} />}
+              {!isSelectMode && <ItemActions item={u} onRename={onRename} onMove={onMoveBulk} onDelete={onDelete} onSplitPersonItem={onSplitPersonItem}/>}
               </div>
               <div className={styles.itemName}>{u.visibleName}</div>
               {u.size !== null && <div className={styles.itemSize}><HardDrive size={13}/>{formatSize(u.size)}</div>}
