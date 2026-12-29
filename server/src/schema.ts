@@ -13,6 +13,7 @@ import {
   vector,
   real,
   boolean,
+  doublePrecision,
 } from "drizzle-orm/pg-core";
 
 import { ITEM_TYPES, EMBEDDING_STATUS } from './types/types.js';
@@ -35,6 +36,8 @@ export const items = pgTable("items", {
   itemVector: vector("item_vector", { dimensions: 768 }),
   embeddingStatus: text('embedding_status', { enum: EMBEDDING_STATUS}),
   faceStatus: text('face_status', { enum: EMBEDDING_STATUS}),
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
   createdAt: timestamp("created_at").defaultNow(),
   deletedAt: timestamp('deleted_at'),
   updatedAt: timestamp("updated_at")
