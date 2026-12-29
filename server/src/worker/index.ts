@@ -31,20 +31,20 @@ async function drain() {
     running = true;
 
     try {
-        let next = await nextPendingVideo();
-
-        while (next) {
-            if (!next.ext) {
-                await db.update(items).set({embeddingStatus: 'failed'}).where(eq(items.id, next.itemId));
-            } else {
-                await processVideo({itemId: next.itemId, fileUuid: next.fileUuid, ext: next.ext});
+        while (true) {
+            const nextVideo = await nextPendingVideo();
+            if (nextVideo) {
+                if (!nextVideo.ext) {
+                    await db.update(items).set({embeddingStatus: 'failed'}).where(eq(items.id, nextVideo.itemId));
+                } else {
+                    await processVideo({itemId: nextVideo.itemId, fileUuid: nextVideo.fileUuid, ext: nextVideo.ext});
+                }
+                continue;
             }
-            next = await nextPendingVideo();
-        }
 
-        let nextFace = await nextPendingFace();
+            const nextFace = await nextPendingFace();
+            if (!nextFace) break;
 
-        while (nextFace) {
             if (!nextFace.ext) {
                 await db.update(items).set({faceStatus: 'failed'}).where(eq(items.id, nextFace.itemId));
             } else {
@@ -54,9 +54,7 @@ async function drain() {
                     await processPhotoFaces({itemId: nextFace.itemId, fileUuid: nextFace.fileUuid, ext: nextFace.ext, userId: nextFace.userId});
                 }
             }
-            nextFace = await nextPendingFace();
         }
-
     } catch (err) {
         console.error(`Worker drain error`, err);
     }

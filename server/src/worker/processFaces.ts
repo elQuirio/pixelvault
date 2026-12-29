@@ -73,21 +73,28 @@ async function saveFaces({itemId, fileUuid, rows, sourcePaths, userId}: {itemId:
     }
 
     for (let i = 0; i < insertIds.length; i++) {
-        // rotate picture and return photo info
-        const { data, info } = await sharp(sourcePaths[i]).rotate().toBuffer({ resolveWithObject: true });
+        try {
+            // rotate picture and return photo info
+            const { data, info } = await sharp(sourcePaths[i]).rotate().toBuffer({ resolveWithObject: true });
 
-        const [x1, y1, x2, y2] = rows[i].bbox;
-        const left = Math.max(0, Math.round(x1));
-        const top = Math.max(0, Math.round(y1));
-        const width = Math.min(info.width, Math.round(x2)) - left;
-        const height = Math.min(info.height, Math.round(y2)) - top;
+            const [x1, y1, x2, y2] = rows[i].bbox;
+            const cx = (x1 + x2) / 2;
+            const cy = (y1 + y2) / 2;
+            const side = Math.max(x2 - x1, y2 - y1) * 1.6;
+            const left = Math.max(0, Math.round(cx - side / 2));
+            const top = Math.max(0, Math.round(cy - side / 2));
+            const width = Math.min(info.width - left, Math.round(side));
+            const height = Math.min(info.height - top, Math.round(side));
 
-        if (width <= 0 || height <= 0) continue;
+            if (width <= 0 || height <= 0) continue;
 
-        await sharp(data).extract({ left, top, width, height })
-            .resize(160, 160, { fit: 'cover' })
-            .webp({ quality: 80 })
-            .toFile(join(THUMBNAIL_DIR, `${fileUuid}_${insertIds[i].faceUuid}.webp`));
+            await sharp(data).extract({ left, top, width, height })
+                .resize(160, 160, { fit: 'cover' })
+                .webp({ quality: 80 })
+                .toFile(join(THUMBNAIL_DIR, `${fileUuid}_${insertIds[i].faceUuid}.webp`));
+        } catch (err) {
+            console.error(`Face thumbnail failed for item ${itemId}, face ${insertIds[i].faceUuid}`, err);
+        }
     }
 
     await clusterFaces({itemId, userId});
