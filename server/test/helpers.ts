@@ -18,8 +18,17 @@ export async function createUser({name, email, password}: {name?: string, email?
     return {userId: user.id, userName: user.name, userPassword: password ?? 'randomPassword'};
 }
 
-export async function createItem({userId, fileName}: {userId: number, fileName: string}) {
-    const [item] = await db.insert(items).values({visibleName: fileName, originalName: fileName, userId, itemType: 'image', ext: 'jpeg'}).returning({ itemUuid: items.fileUuid, itemId: items.id });
+export async function createItem({userId, fileName, latitude, longitude, deletedAt}: {userId: number, fileName: string, latitude?: number, longitude?: number, deletedAt?: Date}) {
+    const [item] = await db.insert(items).values({
+                                            visibleName: fileName, 
+                                            originalName: fileName, 
+                                            userId, 
+                                            itemType: 'image', 
+                                            ext: 'jpeg', 
+                                            latitude, 
+                                            longitude,
+                                            deletedAt,
+                                        }).returning({ itemUuid: items.fileUuid, itemId: items.id });
     return {itemUuid: item.itemUuid, itemId: item.itemId};
 }
 
