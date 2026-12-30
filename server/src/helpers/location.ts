@@ -4,7 +4,7 @@ type Location = { latitude: number | null, longitude: number | null };
 
 const ISO6709 = /^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)/;
 
-const NO_LOCATION: Location = { latitude: null, longitude: null };
+export const NO_LOCATION: Location = { latitude: null, longitude: null };
 
 export function extractLocation(metadata: unknown, itemType: ItemType): Location {
     let lat: unknown;

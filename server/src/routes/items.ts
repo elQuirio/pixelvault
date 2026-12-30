@@ -14,6 +14,7 @@ import convert from 'heic-convert';
 import { pipeline } from "node:stream/promises";
 import { createWriteStream } from "node:fs";
 import { safeUnlink, isUuid, probeVideo, generateVideoThumbnail, collectSubtree, collectAncestors, hashItem, getEmbedding, toItemDto, itemColumns } from "../utility.js";
+import { extractLocation } from '../helpers/location.js';
 import type { ItemType, DuplicateItem } from "../types/types.js";
 
 
@@ -232,12 +233,30 @@ export const itemsRoutes: FastifyPluginCallback = (app, _opts, done) => {
             await generateVideoThumbnail(filepath, fileUuid, THUMBNAIL_DIR);
         }
 
+        const { latitude, longitude } = extractLocation(metadata, itemType);
+
         const { size } = await stat(filepath);
         await safeUnlink(tmpPath);
         
         const [savedItem] = await db
             .insert(items)
-            .values({ fileUuid, ext, originalName, parentId, visibleName: originalName, size, userId, metadata, itemType, itemHash, itemVector: vector, embeddingStatus: itemType === 'video' ? 'pending' : null, faceStatus: ['image', 'video'].includes(itemType) ? 'pending' : null }).returning();
+            .values({
+                fileUuid,
+                ext,
+                originalName,
+                parentId,
+                visibleName: originalName,
+                size,
+                userId,
+                metadata,
+                itemType,
+                itemHash,
+                itemVector: vector,
+                embeddingStatus: itemType === 'video' ? 'pending' : null,
+                faceStatus: ['image', 'video'].includes(itemType) ? 'pending' : null,
+                latitude,
+                longitude
+            }).returning();
 
         saved.push(toItemDto(savedItem));
 

@@ -46,7 +46,7 @@ export async function buildApp() {
   await mkdir(THUMBNAIL_DIR, { recursive: true });
 
 
-  await app.register(cors, { origin: ["http://localhost:5173", "http://192.168.73.151:5173"], methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], credentials: true });
+  await app.register(cors, { origin: ["http://localhost:5173", "http://192.168.73.151:5173", "http://192.168.1.75:5173"], methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], credentials: true });
 
   await app.register(multipart, {
     limits: {
