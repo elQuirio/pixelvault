@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, onTestFinished } from "vitest";
 import { db } from "../src/db.js";
-import { sql, count } from "drizzle-orm";
+import { sql, count, eq } from "drizzle-orm";
 import { items } from "../src/schema.js";
 import { seed } from "./helpers.js";
 import { buildApp } from '../src/index.js';
@@ -9,6 +9,7 @@ import { writeFile, readdir } from "node:fs/promises";
 import { safeUnlink } from "../src/utility.js";
 import { join } from "node:path";
 import { createUser } from "./helpers.js";
+import sharp from "sharp";
 
 beforeEach(async () => {
   await db.execute(sql`truncate table items, users restart identity cascade`);
@@ -275,5 +276,45 @@ describe('POST /api/upload', () => {
     expect((await readdir(thumbnailsDir)).sort()).toEqual(thumbnailsBefore);
     const [itemsCount] = await db.select({ total: count() }).from(items);
     expect(itemsCount.total).toBe(0);
+  });
+
+  it('saves latitude and longitude from the photo gps', async () => {
+    const app = await buildApp();
+    const { userId } = await createUser({});
+    const token = app.jwt.sign({id: userId});
+
+    // 32x32 jpeg with gps exif: 45°30'0" N, 9°12'0" E → 45.5, 9.2
+    const jpeg = await sharp({ create: { width: 32, height: 32, channels: 3, background: '#888' }})
+      .jpeg()
+      .withExif({ IFD3: {
+        GPSLatitudeRef: 'N', GPSLatitude: '45/1 30/1 0/1',
+        GPSLongitudeRef: 'E', GPSLongitude: '9/1 12/1 0/1',
+      } })
+      .toBuffer();
+
+    const boundary = 'testboundary';
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="gps.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`),
+      jpeg,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const resp = await app.inject({
+      method: 'POST',
+      url: '/api/upload',
+      cookies: { token },
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: body,
+    });
+
+    expect(resp.statusCode).toBe(200);
+    const [uploaded] = resp.json().data.uploaded;
+    onTestFinished(async () => {
+      await safeUnlink(join(process.env.STORAGE_DIR!, 'uploads', 'originals', `${uploaded.id}.jpg`));
+      await safeUnlink(join(process.env.STORAGE_DIR!, 'uploads', 'thumbnails', `${uploaded.id}.webp`));
+    });
+
+    const [saved] = await db.select({ latitude: items.latitude, longitude: items.longitude }).from(items).where(eq(items.fileUuid, uploaded.id));
+    expect(saved).toEqual({ latitude: 45.5, longitude: 9.2 });
   });
 });
