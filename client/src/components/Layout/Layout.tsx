@@ -11,8 +11,9 @@ import { Duplicates } from '../Duplicates/Duplicates';
 import { Storage } from "../Storage/Storage";
 import { MobilePanel } from '../MobilePanel/MobilePanel'
 import { Faces } from '../Faces/Faces';
+import { MapView } from '../MapView/MapView';
 
-export type ViewType = "gallery" | "drive" | "trash" | "duplicates" | "storage" | "faces";
+export type ViewType = "gallery" | "drive" | "trash" | "duplicates" | "storage" | "faces" | "map";
 
 export function Layout() {
   const [spaceUsed, setSpaceUsed] = useState("");
@@ -31,6 +32,7 @@ export function Layout() {
   else if (view === 'drive') viewComponent = <Drive getSpaceUsed={getSpaceUsed}/>;
   else if (view === 'duplicates') viewComponent = <Duplicates getSpaceUsed={getSpaceUsed}/>;
   else if (view === 'faces') viewComponent = <Faces />;
+  else if (view === 'map') viewComponent = <MapView />;
   else if (view === 'storage') viewComponent = <Storage />;
 
   return (

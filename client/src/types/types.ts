@@ -109,3 +109,11 @@ export type PersonSuggestion = {
   hidden: boolean;
   thumbnail?: string;
 }
+
+export type MapLocation = {
+  id: string,
+  latitude: number,
+  longitude: number,
+  itemType: ItemType,
+  thumbnail: string 
+}

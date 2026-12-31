@@ -1,0 +1,10 @@
+.map {
+    width: 100%;
+    height: 85dvh;
+}
+
+@media (max-width: 768px) {
+    .map {
+        height: calc(100dvh - var(--bottombar-height) - env(safe-area-inset-bottom));
+    }
+}
