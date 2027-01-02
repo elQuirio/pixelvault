@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocations } from "../../hooks/useLocations";
-import { MapLibreMap, setWorkerUrl } from 'maplibre-gl';
+import { MapLibreMap, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
+import type { Point } from 'geojson';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import styles from './MapView.module.css';
@@ -23,6 +24,7 @@ export function MapView() {
 
         map.on('load', () => {
 
+            // create data source definition
             map.addSource('locations', {
                 type: 'geojson',
                 data: {
@@ -33,12 +35,45 @@ export function MapView() {
                         properties: { id: l.id, thumbnail: l.thumbnail, itemType: l.itemType },
                     })),
                 },
+                cluster: true,
+                clusterRadius: 50,
+                clusterMaxZoom: 14,
+            });
+
+            // add clusters circles
+            map.addLayer({
+                id: 'clusters',
+                type: 'circle',
+                source: 'locations',
+                filter: ['has', 'point_count'],
+                paint: {
+                    'circle-color': '#a855f7',
+                    'circle-opacity': 0.85,
+                    'circle-radius': ['step', ['get', 'point_count'], 16, 10, 22, 50, 30], // shows bigger groups as a bigger circle
+                    'circle-stroke-color': '#ffffff',
+                    'circle-stroke-width': 2,
+                },
+            });
+
+            // add clusters items count
+            map.addLayer({
+                id: 'cluster-count',
+                type: 'symbol',
+                source: 'locations',
+                filter: ['has', 'point_count'],
+                layout: {
+                    'text-field': ['get', 'point_count_abbreviated'],
+                    'text-font': ['Open Sans Bold'],
+                    'text-size': 13,
+                },
+                paint: { 'text-color': '#ffffff' },
             });
 
             map.addLayer({
                 id: 'points',
                 type: 'circle',
                 source: 'locations',
+                filter: ['!', ['has', 'point_count']],
                 paint: { 'circle-color': '#a855f7', 'circle-radius': 6 },
             });
 
@@ -53,6 +88,17 @@ export function MapView() {
                 );
             }
         })
+
+        map.on('click', 'clusters', async (e) => {
+            const feature = e.features?.[0];
+            if (!feature) return;
+            const source = map.getSource('locations') as GeoJSONSource;
+            const zoom = await source.getClusterExpansionZoom(feature.properties.cluster_id);
+            map.easeTo({ center: (feature.geometry as Point).coordinates as [number, number], zoom });
+        });
+
+        map.on('mouseenter', 'clusters', () => { map.getCanvas().style.cursor = 'pointer'; });
+        map.on('mouseleave', 'clusters', () => { map.getCanvas().style.cursor = ''; });
 
     return () => map.remove();
     }, [locations])
