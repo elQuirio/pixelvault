@@ -16,7 +16,7 @@ type ItemGridProps = {
   items: Item[];
   isLoading: boolean;
   onDelete?: (ids: string[]) => void;
-  onDeleteBulk: (ids: string[]) => void;
+  onDeleteBulk?: (ids: string[]) => void;
   onRestore?: (ids: string[]) => void;
   onRestoreBulk?: (ids: string[]) => void;
   sortBy?: string;
@@ -55,7 +55,7 @@ export function ItemGrid({ items, isLoading, onDelete, onDeleteBulk, sortBy, set
 
   function handleDeleteBulk(selectedIds: string[]) {
     if (selectedIds.length === 0) return;
-    onDeleteBulk(selectedIds);
+    onDeleteBulk?.(selectedIds);
     toggleSelectMode();
   }
 
@@ -77,7 +77,7 @@ export function ItemGrid({ items, isLoading, onDelete, onDeleteBulk, sortBy, set
 
   return (
     <div>
-      <Toolbar isSelectMode={isSelectMode} selectedCount={selectedIds.length} itemsCount={items.length} onToggleSelectMode={toggleSelectMode} onToggleSelectAll={handleToggleSelectAll} sortBy={sortBy} setSortBy={setSortBy} itemType={itemType} setItemType={setItemType} typeOptions={typeOptions} onDeleteBulk={() => handleDeleteBulk(selectedIds)} onRestoreBulk={onRestoreBulk && (() => handleRestoreBulk(selectedIds))} onMoveBulk={onMoveBulk && (() => handleMoveBulk(selectedIds))} onCreateFolder={onCreateFolder && (onCreateFolder)} />
+      <Toolbar isSelectMode={isSelectMode} selectedCount={selectedIds.length} itemsCount={items.length} onToggleSelectMode={toggleSelectMode} onToggleSelectAll={handleToggleSelectAll} sortBy={sortBy} setSortBy={setSortBy} itemType={itemType} setItemType={setItemType} typeOptions={typeOptions} onDeleteBulk={onDeleteBulk && (() => handleDeleteBulk(selectedIds))} onRestoreBulk={onRestoreBulk && (() => handleRestoreBulk(selectedIds))} onMoveBulk={onMoveBulk && (() => handleMoveBulk(selectedIds))} onCreateFolder={onCreateFolder && (onCreateFolder)} />
       {isLoading ? (<div>Loading</div>) : items.length > 0 ? <div className={styles.gridContainer}>
         {items.map((u) => (
             <div key={u.id} className={styles.thumbnailContainer}>

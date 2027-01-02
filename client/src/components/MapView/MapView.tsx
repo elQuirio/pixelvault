@@ -1,16 +1,28 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocations } from "../../hooks/useLocations";
 import { MapLibreMap, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
 import type { Point } from 'geojson';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import styles from './MapView.module.css';
+import { useToast } from "../../context/useToast";
+import type { Item, ItemType } from "../../types/types";
+import { getLocationItems } from "../../api/locations";
+import { ItemGrid } from "../ItemGrid/ItemGrid";
+import { ArrowLeft } from 'lucide-react';
 
 setWorkerUrl(workerUrl);
 
 export function MapView() {
     const containerRef = useRef<HTMLDivElement>(null);
     const {locations} = useLocations();
+    const [visibleCount, setVisibleCount] = useState(0);
+    const [items, setItems] = useState<Item[] | null>(null);
+    const [itemType, setItemType] = useState<ItemType | 'all'>('all');
+    const { showToast } = useToast();
+    const mapRef = useRef<MapLibreMap | null>(null);
+
+    const shown = (items ?? []).filter((i) => itemType === 'all' || i.itemType === itemType);
 
     useEffect(() => {
         if (!locations) return;
@@ -21,6 +33,8 @@ export function MapView() {
             center: [0, 20],
             zoom: 1.5,
         });
+
+        mapRef.current = map;
 
         map.on('load', () => {
 
@@ -100,8 +114,33 @@ export function MapView() {
         map.on('mouseenter', 'clusters', () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', 'clusters', () => { map.getCanvas().style.cursor = ''; });
 
-    return () => map.remove();
-    }, [locations])
+        map.on('moveend', () => {
+            const b = map.getBounds();
+            setVisibleCount(locations.filter((l) => b.contains([l.longitude, l.latitude])).length);
+        });
 
-    return  <div ref={containerRef} className={styles.map}></div>
+    return () => map.remove();
+    }, [locations]);
+
+    async function handleViewGrid() {
+        const bounds = mapRef.current?.getBounds();
+        if (!bounds) return;
+
+        try {
+            const resp = await getLocationItems({minLatitude: bounds.getSouth(), maxLatitude: bounds.getNorth(), minLongitude: bounds.getWest(), maxLongitude: bounds.getEast()});
+            setItems(resp);
+        } catch (err) {
+            console.error(err);
+            showToast('Error loading items', 'error');
+        }
+    }
+
+    return  <div className={styles.mapWrapper}>
+                <button className={`${styles.visibleItemsButton} ${visibleCount === 0 ? styles.disabled : ''}`} onClick={() => handleViewGrid()}><div className={styles.visibleItemsPill}>View {visibleCount}</div></button>
+                {items &&   <div className={styles.gridPanel}>
+                                <button className={styles.backButton} onClick={() => {setItems(null); setItemType('all')}}><ArrowLeft size={16} />Back</button>
+                                <ItemGrid items={shown} isLoading={false} itemType={itemType} setItemType={setItemType} typeOptions={['image', 'video']}/>
+                            </div>}
+                <div ref={containerRef} className={styles.map}></div>
+            </div>
 }

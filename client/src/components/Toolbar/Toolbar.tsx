@@ -13,7 +13,7 @@ type ToolbarProps = {
     itemType: ItemType | 'all';
     setItemType: (itemType: ItemType | 'all') => void;
     typeOptions?: ItemType[];
-    onDeleteBulk: () => void;
+    onDeleteBulk?: () => void;
     onRestoreBulk?: () => void;
     onMoveBulk?: () => void;
     onCreateFolder?: () => void;
@@ -35,9 +35,11 @@ export function Toolbar({isSelectMode, selectedCount, itemsCount, onToggleSelect
     const TypeIcon = itemTypeMap.find((t) => t.itemTypekey === itemType)?.icon ?? Funnel;
     const SortIcon = sortMap.find((s) => s.sortkey === sortBy)?.icon ?? ArrowDownUp;
 
+    const hasBulkActions = !!(onDeleteBulk || onRestoreBulk || onMoveBulk);
+
     return <div className={styles.toolbar}>
-        {<input className={`${styles.selectionCheckbox} ${!isSelectMode ? styles.disabled : ''}`} disabled={!isSelectMode} type="checkbox" checked={(selectedCount === itemsCount) && itemsCount > 0 } ref={(el) => {if (el) el.indeterminate = selectedCount > 0 && selectedCount < itemsCount;}} onChange={onToggleSelectAll} aria-label="Select all" title="Select all" />}
-        <button className={`${styles.toolbarButton} ${isSelectMode ? styles.active : ""}`} onClick={onToggleSelectMode} aria-label="Select items" title="Select items"><SquareMousePointer className={styles.toolbarIcon}/></button>
+        {hasBulkActions && <input className={`${styles.selectionCheckbox} ${!isSelectMode ? styles.disabled : ''}`} disabled={!isSelectMode} type="checkbox" checked={(selectedCount === itemsCount) && itemsCount > 0 } ref={(el) => {if (el) el.indeterminate = selectedCount > 0 && selectedCount < itemsCount;}} onChange={onToggleSelectAll} aria-label="Select all" title="Select all" />}
+        {hasBulkActions && <button className={`${styles.toolbarButton} ${isSelectMode ? styles.active : ""}`} onClick={onToggleSelectMode} aria-label="Select items" title="Select items"><SquareMousePointer className={styles.toolbarIcon}/></button>}
             {(sortBy && setSortBy) && <span className={styles.selectWrap}>
                 <select className={`${styles.select} ${styles.iconSelect}`} value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sort" title="Sort">
                     {sortMap.map((s) => ( <option key={s.sortkey} value={s.sortkey}>{s.label}</option> ))}
@@ -57,7 +59,7 @@ export function Toolbar({isSelectMode, selectedCount, itemsCount, onToggleSelect
             {(onCreateFolder && !isSelectMode) &&  <button className={styles.toolbarButton} onClick={onCreateFolder} aria-label="Create new folder" title="Create new folder"><FolderPlus className={styles.toolbarIcon}/></button>}
 
             {isSelectMode && (<>
-                                <button className={styles.toolbarButton} onClick={() => onDeleteBulk()} aria-label={onRestoreBulk ? "Delete permanently" : "Delete selected"} title={onRestoreBulk ? "Delete permanently" : "Delete selected"}>{onRestoreBulk ? <Shredder className={styles.toolbarIcon}/> : <Trash className={styles.toolbarIcon}/>}</button>
+                                {onDeleteBulk && <button className={styles.toolbarButton} onClick={() => onDeleteBulk()} aria-label={onRestoreBulk ? "Delete permanently" : "Delete selected"} title={onRestoreBulk ? "Delete permanently" : "Delete selected"}>{onRestoreBulk ? <Shredder className={styles.toolbarIcon}/> : <Trash className={styles.toolbarIcon}/>}</button>}
                                     {onRestoreBulk && (<button className={styles.toolbarButton} onClick={() => onRestoreBulk()} aria-label="Restore selected" title="Restore selected"><Undo2 className={styles.toolbarIcon}/></button>)}
                                     {onMoveBulk && <button className={styles.toolbarButton} onClick={() => onMoveBulk()} aria-label="Move selected" title="Move selected"><Move className={styles.toolbarIcon}/></button>}
                             </>)

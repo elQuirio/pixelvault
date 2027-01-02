@@ -1,10 +1,43 @@
 .map {
     width: 100%;
-    height: 85dvh;
+    height: calc(100dvh - 9rem - env(safe-area-inset-top));
+}
+
+.mapWrapper {
+    position: relative;
+}
+
+.visibleItemsButton {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 2;
+}
+
+.visibleItemsButton.disabled {
+    display: none;
+}
+
+.backButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 8px;
+    padding-right: 10px;
+}
+
+
+
+.gridPanel {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    overflow-y: auto;
+    background: var(--bg);
 }
 
 @media (max-width: 768px) {
     .map {
-        height: calc(100dvh - var(--bottombar-height) - env(safe-area-inset-bottom));
+        height: calc(100dvh - 9rem - env(safe-area-inset-top) - var(--bottombar-height) - env(safe-area-inset-bottom));
     }
 }
